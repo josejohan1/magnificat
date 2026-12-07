@@ -12,6 +12,10 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
 <body>
@@ -237,6 +241,10 @@ main.gut{max-width:1000px;margin:0 auto;padding-block:16px 30px;display:block}
 .acts2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .acts2 .btn{width:100%}
 .acts2 .copyb{grid-column:1/-1}
+.syncn{display:block;width:100%;text-align:left;border:1px dashed var(--season);background:color-mix(in srgb,var(--season) 7%,var(--bg));color:var(--season-text,var(--ink));border-radius:10px;padding:10px 12px;margin-bottom:12px;font-weight:600;cursor:pointer;font-size:14px}
+.acf{display:grid;gap:10px}
+.acf .acts{margin:4px 0 0}
+.acct .msg{color:var(--season-text,var(--ink))}
 .cpo{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .cpo label{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--bg)}
 .cpo label:has(input:checked){border-color:var(--season);background:color-mix(in srgb,var(--season) 8%,var(--bg))}
@@ -960,7 +968,8 @@ function body(c) {
   const reads = (c.readings || []).length ? '<details class="reads"><summary>Lecturas y antífonas</summary><dl>' + c.readings.map(r => '<dt>' + esc(titleCase(r.label)) + '</dt><dd>' + esc(r.cite) + (r.text ? ' — ' + esc(r.text.length > 220 ? r.text.slice(0, 220) + '…' : r.text) : '') + '</dd>').join('') + '</dl></details>' : '';
   const full = !!S.full;
   const list = full ? S.rows.map(rowHTML).join('') : bigRows.map(rowHTML).join('');
-  return '<main class="gut">' + celCard(c) +
+  const syncNote = window.magnificatAuth && !window.magnificatAuth.user() ? '<button class="syncn" id="bSyncN">Inicia sesión para sincronizar tu teléfono y tu tableta ›</button>' : '';
+  return '<main class="gut">' + syncNote + celCard(c) +
     '<div class="tools2"><button class="btn ghost" id="bSetup">' + ico('book') + 'Libros y partituras</button><button class="btn ghost" id="bFull">' + (full ? 'Solo cantos' : 'Esquema completo') + '</button></div>' + ro +
     '<div class="selh"><h2>Selección Musical</h2><span>' + nsel + ' de ' + nsong + ' seleccionados</span></div><div class="pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
     meta + '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' +
@@ -1029,12 +1038,35 @@ function rowHTML(r) {
   }
   return '<div class="row' + (big ? ' big' : '') + '" data-row="' + esc(r.key) + '"><div class="rl">' + esc(r.label) + (big && r.cite ? '<small>' + esc(r.cite) + '</small>' : '') + (big && sec ? '<small>' + (sec.songs.length + (r.day ? 1 : 0)) + ' sugerencias</small>' : '') + (big && r.slot ? '<small>' + esc(misaName()) + '</small>' : '') + (r.optional && (big || r.slot) ? '<small class="opt">' + esc(r.optional) + '</small>' : '') + '</div><div class="rv">' + v + '</div></div>';
 }
+function accountCard() {
+  const A = window.magnificatAuth; if (!A) return '';
+  const u = A.user();
+  if (u) return '<div class="card acct"><h3>Cuenta y sincronización</h3><p>Conectado como <b>' + esc(u.email || u.displayName || 'tu cuenta') + '</b>. Lo que prepares aquí aparece en tu teléfono y tu tableta al entrar con la misma cuenta. Los PDF de los libros no se suben: se cargan en cada dispositivo.</p><div class="acts"><button class="btn" id="bUp">Subir lo que tenía este dispositivo</button><button class="btn" id="bOut">Cerrar sesión</button></div><p class="msg" id="acMsg" aria-live="polite">' + esc(S.acMsg || '') + '</p></div>';
+  return '<div class="card acct"><h3>Cuenta y sincronización</h3><p>Entra con tu cuenta para que el teléfono y la tableta tengan la misma información.</p>' +
+    '<form id="acForm" class="acf"><label class="f">Correo<input id="acEmail" type="email" autocomplete="email" inputmode="email" required></label><label class="f">Contraseña<input id="acPw" type="password" autocomplete="current-password" minlength="6" required></label>' +
+    '<div class="acts"><button class="btn gold" type="submit">Entrar</button><button class="btn" type="button" id="bSignUp">Crear cuenta</button><button class="btn" type="button" id="bGoogle">Entrar con Google</button></div><button class="lnk" type="button" id="bReset">Olvidé mi contraseña</button></form><p class="msg" id="acMsg" aria-live="polite">' + esc(authMsg(window.magnificatAuthError)) + '</p></div>';
+}
+function authMsg(code) {
+  if (!code) return '';
+  const c = String(code);
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'El correo o la contraseña no coinciden.';
+  if (/email-already-in-use/.test(c)) return 'Ya existe una cuenta con ese correo. Usa “Entrar”.';
+  if (/weak-password/.test(c)) return 'La contraseña debe tener al menos 6 caracteres.';
+  if (/invalid-email/.test(c)) return 'Ese correo no es válido.';
+  if (/unauthorized-domain/.test(c)) return 'Falta agregar josejohan1.github.io en Firebase → Authentication → Dominios autorizados.';
+  if (/operation-not-allowed/.test(c)) return 'Ese método de inicio de sesión no está activado en Firebase.';
+  if (/network/.test(c)) return 'No hay conexión a internet.';
+  if (/popup-closed|cancelled-popup/.test(c)) return '';
+  if (/api-key|referer|requests-from-referer/.test(c)) return 'La clave de Firebase no permite este sitio. Agrega josejohan1.github.io en las restricciones de la clave.';
+  return 'No se pudo: ' + c;
+}
 function setup() {
   const ed = S.canEdit;
   let h = '<section class="setup gut">';
   if (!S.ready) return h + '<p class="msg">Cargando…</p></section>';
+  h += accountCard();
   if (ed) {
-    h += '<div class="card"><h3>Liturgia y Canción</h3><p>Sube el PDF de <b>Liturgia y Canción: Páginas de Planificación</b> de cada año (A, B o C). La app separa cada domingo y fiesta con sus cantos sugeridos y su esquema, y lo guarda en este dispositivo.</p>' +
+    h += '<div class="card"><h3>Liturgia y Canción</h3><p>Sube el PDF de <b>Liturgia y Canción: Páginas de Planificación</b> de cada año (A, B o C). La app separa cada domingo y fiesta con sus cantos sugeridos y su esquema, y lo guarda en tu cuenta.</p>' +
       '<label class="drop" id="dropL"><input type="file" id="fLyc" accept="application/pdf"><b>Elegir PDF de Liturgia y Canción</b><div class="msg">o arrástralo aquí</div></label>' +
       (S.upload ? '<div class="bar"><i style="width:' + Math.round(S.upload.p * 100) + '%"></i></div><div class="msg" id="upMsg">' + esc(S.upload.msg) + '</div>' : '') + '</div>';
   } else if (!S.libros.length) {
@@ -1068,6 +1100,17 @@ function wire() {
   const fr = $('#fRya2'); if (fr) fr.onchange = () => fr.files[0] && loadRya(fr.files[0], true);
   const be = $('#bExp'); if (be) be.onclick = async () => { const t = await window.selmusLocal.exportAll(); await S.dl.save({ filename: 'Respaldo Magnificat ' + todayISO() + '.json', data: new Blob([t], { type: 'application/json' }) }); };
   const fi2 = $('#fImp'); if (fi2) fi2.onchange = async () => { const f = fi2.files[0]; if (!f) return; try { await window.selmusLocal.importAll(await f.text()); S.celCache = {}; toast('Respaldo importado'); } catch (e) { toast((e && e.message) || 'No se pudo importar'); } };
+  const A = window.magnificatAuth; const am = $('#acMsg');
+  const amSet = t => { S.acMsg = t; const el = $('#acMsg'); if (el) el.textContent = t; };
+  const af = $('#acForm'); if (af && A) {
+    const em = () => $('#acEmail').value.trim(), pw = () => $('#acPw').value;
+    af.onsubmit = e => { e.preventDefault(); amSet('Entrando…'); A.signIn(em(), pw()).catch(x => amSet(authMsg(x && (x.code || x.message)))); };
+    $('#bSignUp').onclick = () => { if (!af.reportValidity()) return; amSet('Creando la cuenta…'); A.signUp(em(), pw()).catch(x => amSet(authMsg(x && (x.code || x.message)))); };
+    $('#bGoogle').onclick = () => { amSet('Abriendo Google…'); A.google().catch(x => amSet(authMsg(x && (x.code || x.message)))); };
+    $('#bReset').onclick = () => { if (!em()) { amSet('Escribe tu correo primero.'); return; } A.reset(em()).then(() => amSet('Te mandamos un correo para cambiar la contraseña.')).catch(x => amSet(authMsg(x && (x.code || x.message)))); };
+  }
+  const bo = $('#bOut'); if (bo && A) bo.onclick = () => A.signOut();
+  const bu = $('#bUp'); if (bu && A) bu.onclick = async () => { try { const c = await A.localCount(); amSet('Subiendo ' + c + '…'); const n = await A.uploadLocal((i, t) => amSet('Subiendo ' + i + ' de ' + t + '…')); amSet(n ? 'Listo: se subieron ' + n + ' registros. Ya aparecen en tus otros dispositivos.' : 'Este dispositivo no tenía nada guardado para subir.'); } catch (x) { amSet(authMsg(x && (x.code || x.message))); } };
   const ff = $('#fFc2'); if (ff) ff.onchange = () => ff.files[0] && loadFc(ff.files[0], true);
   document.querySelectorAll('[data-fc]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); showFc(+b.dataset.fc); });
   document.querySelectorAll('input.rnd').forEach(cb => cb.onchange = () => toggleSong(cb.dataset.k, JSON.parse(cb.dataset.song), cb.checked));
@@ -1090,6 +1133,7 @@ function wire() {
   ['hora', 'ministro', 'misa'].forEach(k => { const i = $('#m_' + k); if (i) i.oninput = () => { S.sel[k] = i.value; changed(true); }; });
   const bp = $('#bPdf'); if (bp) bp.onclick = exportPDF;
   const bt = $('#bTxt'); if (bt) bt.onclick = copyText;
+  const bsn = $('#bSyncN'); if (bsn) bsn.onclick = () => { S.tab = 'biblio'; render(); scrollTo(0, 0); };
   const bcp = $('#bCopy'); if (bcp) bcp.onclick = copyDialog;
   document.querySelectorAll('form[data-yt]').forEach(f => f.onsubmit = e => {
     e.preventDefault(); let u = f.querySelector('input').value.trim(); if (!u) return;

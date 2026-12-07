@@ -1,6 +1,6 @@
 /* Service worker: guarda la app y las librerías para que funcione sin internet */
-const CACHE = 'magnificat-v3';
-const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'magnificat-v4';
+const CORE = ['./', './index.html', './shim.js', './firebase-config.js', './manifest.json', './icon-192.png', './icon-512.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
@@ -17,9 +17,9 @@ self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const same = url.origin === self.location.origin;
-  const lib = /cdnjs\.cloudflare\.com|fonts\.(googleapis|gstatic)\.com/.test(url.host);
+  const lib = /cdnjs\.cloudflare\.com|fonts\.(googleapis|gstatic)\.com/.test(url.host) || (url.host === 'www.gstatic.com' && url.pathname.indexOf('/firebasejs/') === 0);
   if (!same && !lib) return;
-  if (same && (req.mode === 'navigate' || url.pathname.endsWith('.html'))) {
+  if (same && (req.mode === 'navigate' || /\.(html|js|json)$/.test(url.pathname))) {
     // la página: primero la red (para recibir actualizaciones), si no hay red, la copia guardada
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); return r; }).catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
     return;
