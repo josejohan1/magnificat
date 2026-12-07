@@ -38,7 +38,6 @@ Reemplaza los archivos en el repositorio. Si cambias `sw.js`, sube también el n
 ## Sincronización con Firebase
 
 1. Pega los datos de tu proyecto en `firebase-config.js`.
-2. Firestore → Reglas: agrega el bloque de `reglas-firestore.txt`.
+2. Firestore → Reglas: reemplaza todo por el contenido de `reglas-firestore.txt`.
 3. Authentication → Método de acceso: activa Correo/contraseña (y Google si quieres).
 4. Authentication → Configuración → Dominios autorizados: agrega `josejohan1.github.io`.
-5. Si tu clave de API tiene restricciones de sitios web, agrega `https://josejohan1.github.io/*`.

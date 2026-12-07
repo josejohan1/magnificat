@@ -1,9 +1,9 @@
-/* Datos del proyecto de Firebase (ECO EMAUS). Magnificat guarda sus datos aparte, en magnificat/{usuario}/... */
+/* Datos del proyecto de Firebase "Magnificat" (solo para esta app). */
 window.MAGNIFICAT_FIREBASE = {
-  apiKey: "AIzaSyB83whDOYLuX_-CiIgGTMCNhzGPxwmXSyA",
-  authDomain: "eco-emaus-fd0a3.firebaseapp.com",
-  projectId: "eco-emaus-fd0a3",
-  storageBucket: "eco-emaus-fd0a3.firebasestorage.app",
-  messagingSenderId: "756686660050",
-  appId: "1:756686660050:web:0fec51a722af2ca93ce80b"
+  apiKey: "AIzaSyAg1dj9NyZUx_NjMRSKa58tx1LtAi2DYAw",
+  authDomain: "magnificat-3d459.firebaseapp.com",
+  projectId: "magnificat-3d459",
+  storageBucket: "magnificat-3d459.firebasestorage.app",
+  messagingSenderId: "603065411003",
+  appId: "1:603065411003:web:0dd960070a0da6fb31909e"
 };
