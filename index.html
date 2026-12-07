@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#f6edd5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -236,6 +236,16 @@ main.gut{max-width:1000px;margin:0 auto;padding-block:16px 30px;display:block}
 .btn.wide{width:100%;margin:18px 0 10px}
 .acts2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .acts2 .btn{width:100%}
+.acts2 .copyb{grid-column:1/-1}
+.cpo{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.cpo label{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--bg)}
+.cpo label:has(input:checked){border-color:var(--season);background:color-mix(in srgb,var(--season) 8%,var(--bg))}
+.cpo b{display:block}
+.cpo small{color:var(--mute);font-size:13px}
+.cpbox{padding:16px;color:var(--ink);background:var(--bg)}
+.cpbox select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;margin-top:4px}
+.cpbox .warn{background:color-mix(in srgb,#c9a646 18%,var(--bg));border-radius:8px;padding:8px 10px;font-size:14px;margin:8px 0}
+.cpbox .row3{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .foot{margin:10px 0}
 .selh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .selh h2{font:700 24px/1.2 "EB Garamond",Georgia,serif;margin:0}
@@ -955,7 +965,7 @@ function body(c) {
     '<div class="selh"><h2>Selección Musical</h2><span>' + nsel + ' de ' + nsong + ' seleccionados</span></div><div class="pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
     meta + '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' +
     '<button class="btn gold wide" id="bPdf">' + ico('book') + 'Descargar esquema (PDF)</button>' +
-    '<div class="acts2"><button class="btn" id="bAllSc">Ver partituras en orden</button><button class="btn" id="bTxt">Copiar texto</button></div>' +
+    '<div class="acts2"><button class="btn" id="bAllSc">Ver partituras en orden</button><button class="btn" id="bTxt">Copiar texto</button>' + (S.canEdit ? '<button class="btn copyb" id="bCopy">Copiar a otra Misa…</button>' : '') + '</div>' +
     '<div class="foot"><button class="lnk" id="bExpand">' + (S.open.size ? 'Cerrar todo' : 'Abrir todo') + '</button></div>' + reads + '</main>';
 }
 function optHTML(r, ch, extra) {
@@ -1080,6 +1090,7 @@ function wire() {
   ['hora', 'ministro', 'misa'].forEach(k => { const i = $('#m_' + k); if (i) i.oninput = () => { S.sel[k] = i.value; changed(true); }; });
   const bp = $('#bPdf'); if (bp) bp.onclick = exportPDF;
   const bt = $('#bTxt'); if (bt) bt.onclick = copyText;
+  const bcp = $('#bCopy'); if (bcp) bcp.onclick = copyDialog;
   document.querySelectorAll('form[data-yt]').forEach(f => f.onsubmit = e => {
     e.preventDefault(); let u = f.querySelector('input').value.trim(); if (!u) return;
     if (!/^https?:\/\//.test(u)) u = 'https://' + u; u = u.replace(/^http:/, 'https:');
@@ -1450,6 +1461,76 @@ function plainText() {
     if (r.day && ytSaved(r)) t += '  ▶ ' + ytSaved(r) + '\n';
   });
   return t.replace(/\n_[^\n]*_\n(?=\n|$)/g, '\n').trim() + '\n\nFC4 = Flor y Canto, 4ª edición';
+}
+/* ---------- copiar la selección a otra Misa ---------- */
+function rowMapKey(r, nth) { const base = r.slot ? 'slot:' + r.slot : norm(r.label).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim(); nth[base] = (nth[base] || 0) + 1; return base + '#' + nth[base]; }
+function rowsMap(rows) { const nth = {}, m = {}; rows.forEach(r => { if (r.head || r.kind === 'note') return; m[rowMapKey(r, nth)] = r; }); return m; }
+function isDayRow(r) { return /^(salmo responsorial|aclamacion antes|secuencia)/.test(norm(r.label)); }
+function copyCat(r, mode) {
+  if (isDayRow(r)) return false;
+  if (mode === 'misa') return !!r.slot;
+  if (mode === 'musica') return r.kind === 'song' || !!r.slot;
+  return true; // esquema completo
+}
+function nextSunday() {
+  const cur = S.cur; const after = S.index.filter(x => x.iso && x.iso > (cur.iso || '') && x.id !== cur.id);
+  const sun = after.find(x => new Date(x.iso + 'T12:00:00').getDay() === 0 && /domingo|tiempo ordinario|pascua|adviento|cuaresma/i.test(x.title));
+  return (sun || after[0] || {}).id || '';
+}
+function celLabel(x) { return (x.iso ? +x.iso.slice(8) + ' ' + MESES[+x.iso.slice(5, 7) - 1].slice(0, 3) + ' ' + x.iso.slice(0, 4) + ' · ' : '') + titleCase(x.title) + (x.sub && /misa|vigilia/i.test(x.sub) ? ' (' + titleCase(x.sub.split('~')[0].trim()) + ')' : ''); }
+function copyDialog() {
+  if (!S.cur) return;
+  const def = nextSunday();
+  const opts = S.index.filter(x => x.id !== S.cur.id).map(x => '<option value="' + esc(x.id) + '"' + (x.id === def ? ' selected' : '') + '>' + esc(celLabel(x)) + '</option>').join('');
+  const md = modal('Copiar a otra Misa');
+  md.mb.innerHTML = '<div class="cpbox"><label class="f">Copiar a<select id="cpTo">' + opts + '</select></label>' +
+    '<div class="cpo" role="radiogroup" aria-label="Qué copiar">' +
+    '<label><input type="radio" name="cpm" value="musica" checked><span><b>Selección musical exacta</b><small>Todos los cantos escogidos y la misa cantada.</small></span></label>' +
+    '<label><input type="radio" name="cpm" value="esquema"><span><b>Esquema completo</b><small>Cantos, misa cantada, hora, ministro, lectores y notas.</small></span></label>' +
+    '<label><input type="radio" name="cpm" value="misa"><span><b>Solo la misa cantada</b><small>' + esc(misaName().trim() || 'La misa y sus partes') + ' (Señor ten piedad, Gloria, Santo, Cordero…).</small></span></label></div>' +
+    '<p class="msg">El salmo y la aclamación no se copian, porque cambian cada domingo; el destino usa los suyos de Responde y Aclama.</p><div id="cpWarn"></div>' +
+    '<div class="row3"><button class="btn gold" id="cpGo">Copiar</button><button class="btn" id="cpNo">Cancelar</button></div><p class="msg" id="cpMsg" aria-live="polite"></p></div>';
+  const sel = md.mb.querySelector('#cpTo');
+  const warn = async () => {
+    const w = md.mb.querySelector('#cpWarn'); w.innerHTML = '';
+    try { const t = await readSel(sel.value); const n = Object.values(t.rows || {}).filter(a => a && a.length).length; if (n || t.misaId) w.innerHTML = '<div class="warn">Esa Misa ya tiene cantos escogidos. Lo que copies los va a reemplazar; lo demás se queda igual.</div>'; } catch (e) {}
+  };
+  sel.onchange = warn; warn();
+  md.mb.querySelector('#cpNo').onclick = () => md.m.remove();
+  md.mb.querySelector('#cpGo').onclick = async () => {
+    const mode = md.mb.querySelector('input[name=cpm]:checked').value;
+    const msg = md.mb.querySelector('#cpMsg'); msg.textContent = 'Copiando…';
+    try {
+      const id = sel.value; const n = await doCopy(id, mode);
+      md.mb.innerHTML = '<div class="cpbox"><p style="font-size:17px;margin:0 0 6px"><b>Listo.</b> Se copiaron ' + n + ' momentos a:</p><p style="margin:0 0 12px">' + esc(celLabel(S.index.find(x => x.id === id) || {})) + '</p><div class="row3"><button class="btn gold" id="cpOpen">Abrir esa Misa</button><button class="btn" id="cpStay">Quedarme aquí</button></div></div>';
+      md.mb.querySelector('#cpOpen').onclick = () => { md.m.remove(); openCel(id); scrollTo(0, 0); };
+      md.mb.querySelector('#cpStay').onclick = () => md.m.remove();
+    } catch (e) { msg.textContent = 'No se pudo copiar: ' + ((e && e.message) || e); }
+  };
+}
+async function readSel(id) {
+  if (S.db) { const sn = await S.db.doc('sel/' + id).get(); return Object.assign(emptySel(), sn.exists ? JSON.parse(JSON.stringify(sn.data())) : {}); }
+  return Object.assign(emptySel(), S.mem['sel:' + id] ? JSON.parse(JSON.stringify(S.mem['sel:' + id])) : {});
+}
+async function doCopy(id, mode) {
+  if (S.dirty) { clearTimeout(S.saveT); await save(); }
+  const tc = await getCel(id); if (!tc) throw new Error('no encontré esa Misa');
+  const srcMap = rowsMap(S.rows), dstMap = rowsMap(buildRows(tc));
+  const t = await readSel(id);
+  t.rows = Object.assign({}, t.rows || {});
+  let n = 0;
+  Object.keys(dstMap).forEach(k => {
+    const dr = dstMap[k]; if (!copyCat(dr, mode)) return;
+    const sr = srcMap[k];
+    const v = sr ? S.sel.rows[sr.key] : undefined;
+    if (Array.isArray(v)) { t.rows[dr.key] = JSON.parse(JSON.stringify(v.filter(ch => !ch.day))); if (t.rows[dr.key].length) n++; }
+    else { delete t.rows[dr.key]; if (sr && sr.slot && S.sel.misaId) n++; }
+  });
+  t.misaId = S.sel.misaId || ''; t.misa = S.sel.misa || '';
+  if (mode === 'esquema') { t.hora = S.sel.hora || ''; t.ministro = S.sel.ministro || ''; t.notas = S.sel.notas || ''; }
+  t.at = Date.now();
+  if (S.db) await S.db.doc('sel/' + id).set(t); else S.mem['sel:' + id] = t;
+  return n;
 }
 async function copyText() {
   const t = plainText();

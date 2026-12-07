@@ -10,7 +10,7 @@ ningún lado: cada quien carga su propia copia en su teléfono o tableta.
 
 1. Crea un repositorio nuevo en GitHub (por ejemplo `magnificat`).
 2. Sube **todos** los archivos de esta carpeta a la raíz del repositorio
-   (`index.html`, `shim.js`, `sw.js`, `manifest.webmanifest` y los íconos `.png`).
+   (`index.html`, `shim.js`, `sw.js`, `manifest.json` y los íconos `.png`).
 3. En el repositorio: **Settings → Pages → Build and deployment**:
    - Source: **Deploy from a branch**
    - Branch: **main** y carpeta **/ (root)** → **Save**
