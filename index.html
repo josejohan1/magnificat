@@ -319,6 +319,23 @@ main.gut{max-width:1000px;margin:0 auto;padding-block:16px 30px;display:block}
 .hsongs i{font-style:normal;color:var(--gold);font-weight:700}
 .hact{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .btn.sm{padding:6px 12px;font-size:14px}
+.btn.del{color:#a3302f;border-color:color-mix(in srgb,#a3302f 40%,var(--line))}
+:root[data-modo=oscuro] .btn.del,:root[data-modo=medio] .btn.del{color:#f0a19b}
+.hsels{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.hsel{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mute);font-weight:600;flex:1 1 150px}
+.hsel select{font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.hdate .hm{font-size:10.5px}
+.hdate{height:64px}
+.hsaved{font-size:12.5px;color:var(--mute);margin-top:6px}
+.hsaved b{color:var(--gold)}
+.savebar{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:9;display:flex;align-items:center;gap:10px;justify-content:space-between;margin:14px 0;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);box-shadow:0 6px 20px rgba(0,0,0,.14)}
+.savebar .st{font-size:14px;line-height:1.3}
+.savebar .st small{display:block;color:var(--mute);font-size:12.5px}
+.savebar.ok{box-shadow:none;position:static}
+.savebar.ok .st{color:var(--mute)}
+.savebar{flex-wrap:wrap}
+.savebar .st{flex:1 1 170px;min-width:0}
+.savebar .btn{white-space:nowrap;flex:1 1 auto}
 .nav2{width:44px;padding:9px 0;font-size:20px;line-height:1}
 
 .meta.one{grid-template-columns:1fr;margin-bottom:8px}
@@ -858,33 +875,71 @@ function strip(c, se) {
 function selOf(id) { return (S.sels && S.sels[id]) || (S.mem['sel:' + id]) || null; }
 function hasSel(s) { return !!(s && (Object.values(s.rows || {}).some(a => Array.isArray(a) && a.some(ch => !ch.day)) || s.misaId || (s.misa || '').trim())); }
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+function normSel(x) { if (x && x.savedAt === undefined && hasSel(x)) x.savedAt = x.at || 1; return x; }
+function isSaved(s) { return !!(s && (s.savedAt > 0 || (s.savedAt === undefined && hasSel(s)))); }
+function savedTime(s) { return (s && (s.savedAt || s.at)) || 0; }
+function hasPending() { return !!(S.sel && S.sel.savedAt && (S.sel.at || 0) > S.sel.savedAt); }
+function fmtSaved(ms) {
+  if (!ms) return '';
+  const d = new Date(ms), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+  const hh = d.toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return 'hoy, ' + hh;
+  if (d.toDateString() === y.toDateString()) return 'ayer, ' + hh;
+  return d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3) + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '') + ', ' + hh;
+}
 function histHTML() {
   if (!S.index.length) return '<main class="gut"><div class="card"><h3>Todavía no hay Misas</h3><p>Sube Liturgia y Canción en Biblioteca para empezar.</p></div></main>';
-  const t = todayISO(), f = S.hf || 'proximas', q = norm(S.hq || '').trim();
-  let list = S.index.filter(x => hasSel(selOf(x.id)));
+  const t = todayISO(), f = S.hf || 'todas', q = norm(S.hq || '').trim(), ord = S.hord || 'reciente', tf = S.htiempo || '';
+  let list = S.index.filter(x => isSaved(selOf(x.id)));
   const total = list.length;
+  const tiempos = []; list.forEach(x => { const n = seasonOf(x).name; if (n && !tiempos.includes(n)) tiempos.push(n); });
   if (f === 'proximas') list = list.filter(x => !x.iso || x.iso >= t);
-  else if (f === 'pasadas') list = list.filter(x => x.iso && x.iso < t).reverse();
+  else if (f === 'pasadas') list = list.filter(x => x.iso && x.iso < t);
+  if (tf) list = list.filter(x => seasonOf(x).name === tf);
   if (q) list = list.filter(x => { const s = selOf(x.id); const txt = norm(x.title + ' ' + x.sub + ' ' + JSON.stringify(Object.values(s.rows || {})) + ' ' + (s.misaId || '') + ' ' + (s.misa || '')); return txt.includes(q); });
-  const chips = [['proximas', 'Próximas'], ['pasadas', 'Pasadas'], ['todas', 'Todas']].map(c => '<button class="chipf" data-hf="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>').join('');
-  let h = '<main class="gut"><div class="hhead"><div class="chips">' + chips + '</div><label class="srch">' + ico('search') + '<input id="hq" type="search" placeholder="Buscar Misa o canto…" value="' + esc(S.hq || '') + '" autocomplete="off" aria-label="Buscar en mis Misas"></label></div>';
-  h += '<p class="msg">' + total + (total === 1 ? ' Misa preparada' : ' Misas preparadas') + (f !== 'todas' || q ? ' · mostrando ' + list.length : '') + '</p><div id="hres">';
-  if (!list.length) h += '<div class="card"><p>' + (total ? 'No hay Misas en esta vista.' : 'Aún no has guardado ninguna selección. Prepara una Misa en Liturgia y aparecerá aquí.') + '</p></div>';
+  if (ord === 'reciente') list.sort((a, b) => savedTime(selOf(b.id)) - savedTime(selOf(a.id)));
+  else if (ord === 'fecha-desc' || f === 'pasadas') list.reverse();
+  const chips = [['todas', 'Todas'], ['proximas', 'Próximas'], ['pasadas', 'Pasadas']].map(c => '<button class="chipf" data-hf="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>').join('');
+  const ordSel = '<label class="hsel">Ordenar<select id="hord"><option value="reciente"' + (ord === 'reciente' ? ' selected' : '') + '>Más recientes</option><option value="fecha"' + (ord === 'fecha' ? ' selected' : '') + '>Fecha ↑ (antigua primero)</option><option value="fecha-desc"' + (ord === 'fecha-desc' ? ' selected' : '') + '>Fecha ↓ (nueva primero)</option></select></label>';
+  const tSel = '<label class="hsel">Tiempo<select id="htiempo"><option value="">Todos</option>' + tiempos.map(n => '<option' + (tf === n ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>';
+  let h = '<main class="gut"><div class="hhead"><div class="chips">' + chips + '</div><div class="hsels">' + ordSel + tSel + '</div><label class="srch">' + ico('search') + '<input id="hq" type="search" placeholder="Buscar Misa o canto…" value="' + esc(S.hq || '') + '" autocomplete="off" aria-label="Buscar en mis Misas"></label></div>';
+  h += '<p class="msg">' + total + (total === 1 ? ' Misa guardada' : ' Misas guardadas') + (list.length !== total ? ' · mostrando ' + list.length : '') + '</p><div id="hres">';
+  if (!list.length) h += '<div class="card"><p>' + (total ? 'No hay Misas con estos filtros.' : 'Aún no has guardado ninguna Misa. Prepara la selección en Liturgia y toca <b>Guardar en Mis Misas</b>.') + '</p></div>';
   let month = '';
   list.forEach(x => {
-    const m = x.iso ? titleCase(MESES[+x.iso.slice(5, 7) - 1]) + ' ' + x.iso.slice(0, 4) : 'Rituales';
-    if (m !== month) { month = m; h += '<h3 class="hmon">' + esc(m) + '</h3>'; }
+    if (ord !== 'reciente') {
+      const m = x.iso ? titleCase(MESES[+x.iso.slice(5, 7) - 1]) + ' ' + x.iso.slice(0, 4) : 'Rituales';
+      if (m !== month) { month = m; h += '<h3 class="hmon">' + esc(m) + '</h3>'; }
+    }
     const s = selOf(x.id), se = seasonOf(x);
     const chosen = []; Object.values(s.rows || {}).forEach(a => (a || []).forEach(ch => { if (!ch.day && !chosen.some(c => c.t === ch.t)) chosen.push(ch); }));
     const nrows = Object.values(s.rows || {}).filter(a => a && a.some(ch => !ch.day)).length;
     const misa = (MISAS.find(mm => mm[0] === s.misaId) || [])[1] || (s.misa || '').trim();
     const d = x.iso ? new Date(x.iso + 'T12:00:00') : null;
-    h += '<div class="hcard' + (x.iso && x.iso < t ? ' past' : '') + (S.cur && S.cur.id === x.id ? ' cur' : '') + '" style="--c:' + se.color + '"><div class="hdate">' + (d ? '<b>' + d.getDate() + '</b><span>' + DIAS[d.getDay()] + '</span>' : ico('star')) + '</div><div class="hbody"><b>' + esc(titleCase(x.title)) + '</b><small>' + esc((x.sub && /misa|vigilia/i.test(x.sub) ? titleCase(x.sub.split('~')[0].trim()) + ' · ' : '') + se.name + (cicloOf(x) ? ' · Año ' + cicloOf(x) : '')) + '</small>' +
+    const pend = s.savedAt && (s.at || 0) > s.savedAt;
+    h += '<div class="hcard' + (x.iso && x.iso < t ? ' past' : '') + (S.cur && S.cur.id === x.id ? ' cur' : '') + '" style="--c:' + se.color + '"><div class="hdate">' + (d ? '<b>' + d.getDate() + '</b><span>' + DIAS[d.getDay()] + '</span><span class="hm">' + MESES[d.getMonth()].slice(0, 3) + '</span>' : ico('star')) + '</div><div class="hbody"><b>' + esc(titleCase(x.title)) + '</b><small>' + esc((x.sub && /misa|vigilia/i.test(x.sub) ? titleCase(x.sub.split('~')[0].trim()) + ' · ' : '') + se.name + (cicloOf(x) ? ' · Año ' + cicloOf(x) : '')) + '</small>' +
       '<div class="hsum">' + [nrows ? nrows + (nrows === 1 ? ' canto escogido' : ' cantos escogidos') : '', misa ? esc(misa) : '', s.hora ? esc(s.hora) : ''].filter(Boolean).join(' · ') + '</div>' +
       (chosen.length ? '<div class="hsongs">' + chosen.slice(0, 4).map(ch => '<span>' + esc(ch.t) + (ch.n ? ' <i>' + esc(ch.n) + '</i>' : '') + '</span>').join('') + (chosen.length > 4 ? '<span class="more">+' + (chosen.length - 4) + '</span>' : '') + '</div>' : '') +
-      '<div class="hact"><button class="btn sm" data-hopen="' + esc(x.id) + '">Abrir</button><button class="btn sm" data-hsc="' + esc(x.id) + '">Partituras</button><button class="btn sm gold" data-hpdf="' + esc(x.id) + '">PDF</button></div></div></div>';
+      '<div class="hsaved">Guardada ' + esc(fmtSaved(savedTime(s))) + (pend ? ' · <b>cambios sin guardar</b>' : '') + '</div>' +
+      '<div class="hact"><button class="btn sm" data-hopen="' + esc(x.id) + '">Abrir</button><button class="btn sm" data-hsc="' + esc(x.id) + '">Partituras</button><button class="btn sm gold" data-hpdf="' + esc(x.id) + '">PDF</button>' +
+      (S.canEdit ? '<button class="btn sm" data-hcopy="' + esc(x.id) + '">Copiar…</button><button class="btn sm del" data-hdel="' + esc(x.id) + '" aria-label="Eliminar la selección de ' + esc(titleCase(x.title)) + '">Eliminar</button>' : '') + '</div></div></div>';
   });
   return h + '</div></main>';
+}
+async function delSel(id) {
+  const x = S.index.find(i => i.id === id) || {};
+  const md = modal('Eliminar selección');
+  md.mb.innerHTML = '<div class="cpbox"><p style="margin:0 0 6px">¿Eliminar la selección musical de</p><p style="margin:0 0 10px"><b>' + esc(celLabel(x)) + '</b>?</p><p class="msg">Se borran los cantos escogidos, la misa cantada, la hora, el ministro y las notas. La Misa sale de Mis Misas. Esto no se puede deshacer.</p><div class="row3"><button class="btn del" id="dGo">Eliminar</button><button class="btn" id="dNo">Cancelar</button></div><p class="msg" id="dMsg" aria-live="polite"></p></div>';
+  md.mb.querySelector('#dNo').onclick = () => md.m.remove();
+  md.mb.querySelector('#dGo').onclick = async () => {
+    try {
+      if (S.cur && S.cur.id === id) { clearTimeout(S.saveT); S.dirty = false; S.sel = emptySel(); computeDays(); }
+      delete S.mem['sel:' + id];
+      if (S.db) await S.db.doc('sel/' + id).delete();
+      if (S.sels) delete S.sels[id];
+      md.m.remove(); toast('Selección eliminada'); render();
+    } catch (e) { md.mb.querySelector('#dMsg').textContent = 'No se pudo eliminar: ' + ((e && e.message) || e); }
+  };
 }
 async function withCel(id, fn) {
   await openCel(id);
@@ -1036,10 +1091,23 @@ function body(c) {
   return '<main class="gut">' + syncNote + celCard(c) +
     '<div class="tools2"><button class="btn ghost nav2" id="bPrev" aria-label="Misa anterior">‹</button><button class="btn ghost nav2" id="bNext" aria-label="Misa siguiente">›</button><button class="btn ghost" id="bSetup">' + ico('book') + 'Libros y partituras</button><button class="btn ghost" id="bFull">' + (full ? 'Solo cantos' : 'Esquema completo') + '</button></div>' + ro +
     '<div class="selh"><h2>Selección Musical</h2><span>' + nsel + ' de ' + nsong + ' seleccionados</span></div><div class="pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
-    meta + '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' +
+    meta + '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' + saveBarHTML() +
     '<button class="btn gold wide" id="bPdf">' + ico('book') + 'Descargar esquema (PDF)</button>' +
     '<div class="acts2"><button class="btn" id="bAllSc">Ver partituras en orden</button><button class="btn" id="bTxt">Copiar texto</button>' + (S.canEdit ? '<button class="btn copyb" id="bCopy">Copiar a otra Misa…</button>' : '') + '</div>' +
     '<div class="foot"><button class="lnk" id="bExpand">' + (S.open.size ? 'Cerrar todo' : 'Abrir todo') + '</button></div>' + reads + '</main>';
+}
+function saveBarHTML() {
+  if (!S.canEdit) return '';
+  const any = hasSel(S.sel), saved = S.sel.savedAt > 0, pend = hasPending();
+  if (saved && !pend) return '<div class="savebar ok" id="sbar"><span class="st">✓ Guardada en Mis Misas<small>' + esc(fmtSaved(S.sel.savedAt)) + '</small></span></div>';
+  const st = saved ? '<b>Cambios sin guardar</b><small>Toca Guardar para confirmar lo que cambiaste.</small>' : any ? '<b>Borrador</b><small>Esta Misa no aparece en Mis Misas hasta que la guardes.</small>' : '<b>Sin cantos todavía</b><small>Escoge los cantos y luego guárdala.</small>';
+  return '<div class="savebar" id="sbar"><span class="st">' + st + '</span><button class="btn gold" id="bSave"' + (any ? '' : ' disabled') + '>' + (saved ? 'Guardar cambios' : 'Guardar en Mis Misas') + '</button></div>';
+}
+async function saveToHist() {
+  if (!S.cur || !hasSel(S.sel)) return;
+  const now = Date.now(); S.sel.savedAt = now; S.sel.at = now;
+  clearTimeout(S.saveT); await save();
+  toast('Guardada en Mis Misas'); keepScroll(render);
 }
 function optHTML(r, ch, extra) {
   const on = eff(r).some(x => songKey(x) === songKey(ch));
@@ -1154,6 +1222,11 @@ function wire() {
   document.querySelectorAll('[data-hf]').forEach(b => b.onclick = () => { S.hf = b.dataset.hf; render(); });
   const hq = $('#hq'); if (hq) hq.oninput = () => { S.hq = hq.value; const pos = hq.selectionStart; render(); const n = $('#hq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } };
   document.querySelectorAll('[data-hopen]').forEach(b => b.onclick = () => withCel(b.dataset.hopen));
+  document.querySelectorAll('[data-hcopy]').forEach(b => b.onclick = () => copyDialog(b.dataset.hcopy));
+  document.querySelectorAll('[data-hdel]').forEach(b => b.onclick = () => delSel(b.dataset.hdel));
+  const ho = $('#hord'); if (ho) ho.onchange = () => { S.hord = ho.value; render(); };
+  const ht = $('#htiempo'); if (ht) ht.onchange = () => { S.htiempo = ht.value; render(); };
+  const bsv = $('#bSave'); if (bsv) bsv.onclick = saveToHist;
   document.querySelectorAll('[data-hsc]').forEach(b => b.onclick = () => withCel(b.dataset.hsc, showAllScores));
   document.querySelectorAll('[data-hpdf]').forEach(b => b.onclick = () => withCel(b.dataset.hpdf, exportPDF));
   const bpv = $('#bPrev'), bnx = $('#bNext');
@@ -1220,7 +1293,7 @@ function wire() {
       S.sel.rows[key] = (isSingle(r) ? [] : eff(r)).concat([ch]); changed(); toast('Partitura guardada');
     } catch (e) { toast('No se pudo subir: ' + ((e && e.message) || e)); }
   });
-  const bcp = $('#bCopy'); if (bcp) bcp.onclick = copyDialog;
+  const bcp = $('#bCopy'); if (bcp) bcp.onclick = () => copyDialog();
   document.querySelectorAll('form[data-yt]').forEach(f => f.onsubmit = e => {
     e.preventDefault(); let u = f.querySelector('input').value.trim(); if (!u) return;
     if (!/^https?:\/\//.test(u)) u = 'https://' + u; u = u.replace(/^http:/, 'https:');
@@ -1243,9 +1316,9 @@ function toggleSong(key, ch, on) {
   S.sel.rows[key] = arr; changed();
 }
 function changed(noRender) {
-  S.dirty = true;
+  S.dirty = true; S.sel.at = Date.now();
   if (!noRender) keepScroll(render);
-  else { const b = $('.board'); if (b) b.outerHTML = boardHTML(); document.querySelectorAll('.row').forEach(el => { const r = S.rows.find(x => x.key === el.dataset.row); if (r && r.kind === 'ord') el.outerHTML = rowHTML(r); }); wire(); }
+  else { const b = $('.board'); if (b) b.outerHTML = boardHTML(); const sb = $('#sbar'); if (sb) sb.outerHTML = saveBarHTML(); document.querySelectorAll('.row').forEach(el => { const r = S.rows.find(x => x.key === el.dataset.row); if (r && r.kind === 'ord') el.outerHTML = rowHTML(r); }); wire(); }
   clearTimeout(S.saveT); S.saveT = setTimeout(save, 700);
 }
 async function save() {
@@ -1254,7 +1327,7 @@ async function save() {
   if (!S.db) { S.mem['sel:' + id] = JSON.parse(JSON.stringify(S.sel)); S.dirty = false; return; }
   if (S.saving) { clearTimeout(S.saveT); S.saveT = setTimeout(save, 500); return; }
   S.saving = true; S.dirty = false;
-  const body = JSON.parse(JSON.stringify(S.sel)); body.at = Date.now();
+  const body = JSON.parse(JSON.stringify(S.sel)); body.at = S.sel.at || Date.now(); body.savedAt = S.sel.savedAt || 0;
   try { await S.db.doc('sel/' + id).set(body); }
   catch (e) {
     if (e && e.code === 'unavailable') { setTimeout(save, 1500); }
@@ -1290,12 +1363,13 @@ async function getCel(id) {
 async function openCel(id) {
   if (!id) { render(); return; }
   if (S.dirty) { clearTimeout(S.saveT); await save(); }
+  if (S.cur && S.cur.id !== id && S.canEdit && S.sel && hasSel(S.sel) && (!S.sel.savedAt || hasPending())) toast(S.sel.savedAt ? 'La Misa anterior tiene cambios sin guardar.' : 'La Misa anterior quedó como borrador: no está en Mis Misas.');
   closeSel();
   const c = await getCel(id).catch(() => null);
   if (!c) { toast('No se pudo abrir esa celebración'); return; }
   S.cur = c; S.rows = buildRows(c); S.showAll = false; S.dirty = false;
   S.more = null; S.open = new Set();
-  S.sel = S.mem['sel:' + id] ? JSON.parse(JSON.stringify(S.mem['sel:' + id])) : emptySel();
+  S.sel = normSel(S.mem['sel:' + id] ? JSON.parse(JSON.stringify(S.mem['sel:' + id])) : emptySel());
   computeDays();
   lsSet('selmus:last', id);
   render();
@@ -1304,8 +1378,8 @@ async function openCel(id) {
       if (!S.cur || S.cur.id !== id || S.dirty || S.saving) return;
       if (snap.metadata && snap.metadata.hasPendingWrites) return;
       const d = snap.exists ? JSON.parse(JSON.stringify(snap.data())) : emptySel();
-      const next = Object.assign(emptySel(), d);
-      if (JSON.stringify(next.rows) === JSON.stringify(S.sel.rows) && JSON.stringify(next.yt || {}) === JSON.stringify(S.sel.yt || {}) && next.misa === S.sel.misa && next.misaId === S.sel.misaId && next.hora === S.sel.hora && next.ministro === S.sel.ministro) return;
+      const next = normSel(Object.assign(emptySel(), d));
+      if (JSON.stringify(next.rows) === JSON.stringify(S.sel.rows) && JSON.stringify(next.yt || {}) === JSON.stringify(S.sel.yt || {}) && next.misa === S.sel.misa && next.misaId === S.sel.misaId && next.hora === S.sel.hora && next.ministro === S.sel.ministro && (next.savedAt || 0) === (S.sel.savedAt || 0)) return;
       const ae = document.activeElement; const focusId = ae && ae.id;
       S.sel = next; computeDays(); render();
       if (focusId && $('#' + focusId)) $('#' + focusId).focus();
@@ -1657,22 +1731,29 @@ function copyCat(r, mode) {
   if (mode === 'musica') return r.kind === 'song' || !!r.slot;
   return true; // esquema completo
 }
-function nextSunday() {
-  const cur = S.cur; const after = S.index.filter(x => x.iso && x.iso > (cur.iso || '') && x.id !== cur.id);
+function nextSunday(cur) {
+  cur = cur || S.cur; const after = S.index.filter(x => x.iso && x.iso > (cur.iso || '') && x.id !== cur.id);
   const sun = after.find(x => new Date(x.iso + 'T12:00:00').getDay() === 0 && /domingo|tiempo ordinario|pascua|adviento|cuaresma/i.test(x.title));
   return (sun || after[0] || {}).id || '';
 }
 function celLabel(x) { return (x.iso ? +x.iso.slice(8) + ' ' + MESES[+x.iso.slice(5, 7) - 1].slice(0, 3) + ' ' + x.iso.slice(0, 4) + ' · ' : '') + titleCase(x.title) + (x.sub && /misa|vigilia/i.test(x.sub) ? ' (' + titleCase(x.sub.split('~')[0].trim()) + ')' : ''); }
-function copyDialog() {
-  if (!S.cur) return;
-  const def = nextSunday();
-  const opts = S.index.filter(x => x.id !== S.cur.id).map(x => '<option value="' + esc(x.id) + '"' + (x.id === def ? ' selected' : '') + '>' + esc(celLabel(x)) + '</option>').join('');
+async function srcOf(id) {
+  if (!id || (S.cur && S.cur.id === id)) { if (S.dirty) { clearTimeout(S.saveT); await save(); } return { cel: S.cur, rows: S.rows, sel: S.sel }; }
+  const cel = await getCel(id); if (!cel) throw new Error('no encontré esa Misa');
+  return { cel, rows: buildRows(cel), sel: await readSel(id) };
+}
+async function copyDialog(srcId) {
+  if (!srcId && !S.cur) return;
+  let src; try { src = await srcOf(srcId); } catch (e) { toast('No se pudo abrir esa selección'); return; }
+  const def = nextSunday(src.cel);
+  const mname = (MISAS.find(m => m[0] === src.sel.misaId) || [])[1] || src.sel.misa || '';
+  const opts = S.index.filter(x => x.id !== src.cel.id).map(x => '<option value="' + esc(x.id) + '"' + (x.id === def ? ' selected' : '') + '>' + esc(celLabel(x)) + '</option>').join('');
   const md = modal('Copiar a otra Misa');
-  md.mb.innerHTML = '<div class="cpbox"><label class="f">Copiar a<select id="cpTo">' + opts + '</select></label>' +
+  md.mb.innerHTML = '<div class="cpbox"><p class="msg" style="margin:0 0 8px">Desde: <b>' + esc(celLabel(src.cel)) + '</b></p><label class="f">Copiar a<select id="cpTo">' + opts + '</select></label>' +
     '<div class="cpo" role="radiogroup" aria-label="Qué copiar">' +
     '<label><input type="radio" name="cpm" value="musica" checked><span><b>Selección musical exacta</b><small>Todos los cantos escogidos y la misa cantada.</small></span></label>' +
     '<label><input type="radio" name="cpm" value="esquema"><span><b>Esquema completo</b><small>Cantos, misa cantada, hora, ministro, lectores y notas.</small></span></label>' +
-    '<label><input type="radio" name="cpm" value="misa"><span><b>Solo la misa cantada</b><small>' + esc(misaName().trim() || 'La misa y sus partes') + ' (Señor ten piedad, Gloria, Santo, Cordero…).</small></span></label></div>' +
+    '<label><input type="radio" name="cpm" value="misa"><span><b>Solo la misa cantada</b><small>' + esc(mname.trim() || 'La misa y sus partes') + ' (Señor ten piedad, Gloria, Santo, Cordero…).</small></span></label></div>' +
     '<p class="msg">El salmo y la aclamación no se copian, porque cambian cada domingo; el destino usa los suyos de Responde y Aclama.</p><div id="cpWarn"></div>' +
     '<div class="row3"><button class="btn gold" id="cpGo">Copiar</button><button class="btn" id="cpNo">Cancelar</button></div><p class="msg" id="cpMsg" aria-live="polite"></p></div>';
   const sel = md.mb.querySelector('#cpTo');
@@ -1686,35 +1767,36 @@ function copyDialog() {
     const mode = md.mb.querySelector('input[name=cpm]:checked').value;
     const msg = md.mb.querySelector('#cpMsg'); msg.textContent = 'Copiando…';
     try {
-      const id = sel.value; const n = await doCopy(id, mode);
+      const id = sel.value; const n = await doCopy(id, mode, src);
       md.mb.innerHTML = '<div class="cpbox"><p style="font-size:17px;margin:0 0 6px"><b>Listo.</b> Se copiaron ' + n + ' momentos a:</p><p style="margin:0 0 12px">' + esc(celLabel(S.index.find(x => x.id === id) || {})) + '</p><div class="row3"><button class="btn gold" id="cpOpen">Abrir esa Misa</button><button class="btn" id="cpStay">Quedarme aquí</button></div></div>';
-      md.mb.querySelector('#cpOpen').onclick = () => { md.m.remove(); openCel(id); scrollTo(0, 0); };
-      md.mb.querySelector('#cpStay').onclick = () => md.m.remove();
+      md.mb.querySelector('#cpOpen').onclick = () => { md.m.remove(); withCel(id); };
+      md.mb.querySelector('#cpStay').onclick = () => { md.m.remove(); render(); };
     } catch (e) { msg.textContent = 'No se pudo copiar: ' + ((e && e.message) || e); }
   };
 }
 async function readSel(id) {
-  if (S.db) { const sn = await S.db.doc('sel/' + id).get(); return Object.assign(emptySel(), sn.exists ? JSON.parse(JSON.stringify(sn.data())) : {}); }
-  return Object.assign(emptySel(), S.mem['sel:' + id] ? JSON.parse(JSON.stringify(S.mem['sel:' + id])) : {});
+  if (S.db) { const sn = await S.db.doc('sel/' + id).get(); return normSel(Object.assign(emptySel(), sn.exists ? JSON.parse(JSON.stringify(sn.data())) : {})); }
+  return normSel(Object.assign(emptySel(), S.mem['sel:' + id] ? JSON.parse(JSON.stringify(S.mem['sel:' + id])) : {}));
 }
-async function doCopy(id, mode) {
-  if (S.dirty) { clearTimeout(S.saveT); await save(); }
+async function doCopy(id, mode, src) {
+  src = src || await srcOf();
   const tc = await getCel(id); if (!tc) throw new Error('no encontré esa Misa');
-  const srcMap = rowsMap(S.rows), dstMap = rowsMap(buildRows(tc));
+  const srcMap = rowsMap(src.rows), dstMap = rowsMap(buildRows(tc));
   const t = await readSel(id);
   t.rows = Object.assign({}, t.rows || {});
   let n = 0;
   Object.keys(dstMap).forEach(k => {
     const dr = dstMap[k]; if (!copyCat(dr, mode)) return;
     const sr = srcMap[k];
-    const v = sr ? S.sel.rows[sr.key] : undefined;
+    const v = sr ? src.sel.rows[sr.key] : undefined;
     if (Array.isArray(v)) { t.rows[dr.key] = JSON.parse(JSON.stringify(v.filter(ch => !ch.day))); if (t.rows[dr.key].length) n++; }
-    else { delete t.rows[dr.key]; if (sr && sr.slot && S.sel.misaId) n++; }
+    else { delete t.rows[dr.key]; if (sr && sr.slot && src.sel.misaId) n++; }
   });
-  t.misaId = S.sel.misaId || ''; t.misa = S.sel.misa || '';
-  if (mode === 'esquema') { t.hora = S.sel.hora || ''; t.ministro = S.sel.ministro || ''; t.notas = S.sel.notas || ''; }
-  t.at = Date.now();
+  t.misaId = src.sel.misaId || ''; t.misa = src.sel.misa || '';
+  if (mode === 'esquema') { t.hora = src.sel.hora || ''; t.ministro = src.sel.ministro || ''; t.notas = src.sel.notas || ''; }
+  t.at = Date.now(); t.savedAt = t.at;
   if (S.db) await S.db.doc('sel/' + id).set(t); else S.mem['sel:' + id] = t;
+  if (S.cur && S.cur.id === id && !S.dirty) { S.sel = Object.assign(emptySel(), JSON.parse(JSON.stringify(t))); computeDays(); }
   return n;
 }
 async function copyText() {
