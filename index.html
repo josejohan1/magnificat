@@ -278,7 +278,7 @@ main.gut{max-width:1000px;margin:0 auto;padding-block:16px 30px;display:block}
 .row.acc.open .chev{transform:rotate(90deg)}
 .row.acc.open{background:color-mix(in srgb,var(--season) 5%,var(--bg))}
 .row.acc>.rv{padding:0 12px 14px 58px}
-.bnav{position:fixed;left:0;right:0;bottom:0;z-index:12;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:12;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 .bnav button{background:none;border:0;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:6px 0;cursor:pointer;font-weight:600}
 .bnav button .i{width:24px;height:24px}
 .bnav button[aria-current=page]{color:var(--gold)}
@@ -296,6 +296,27 @@ main.gut{max-width:1000px;margin:0 auto;padding-block:16px 30px;display:block}
 .use{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:3px 9px;font-size:12px;cursor:pointer;color:var(--ink)}
 .use i{color:var(--mute)}
 .setup{max-width:1000px;padding-block:16px 30px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chipf{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:7px 14px;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink)}
+.chipf[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#fff}
+.hmon{font:700 20px/1.2 "EB Garamond",Georgia,serif;margin:18px 0 8px}
+.hcard{display:grid;grid-template-columns:54px minmax(0,1fr);gap:12px;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:12px;padding:12px;margin-bottom:8px;background:var(--bg)}
+.hcard.past{opacity:.9}
+.hcard.cur{box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 45%,transparent)}
+.hdate{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,var(--bg));color:var(--ink);height:56px}
+.hdate b{font:700 24px/1 "EB Garamond",Georgia,serif}
+.hdate span{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.hdate .i{width:22px;height:22px;color:var(--c)}
+.hbody>b{display:block;font-size:16px;line-height:1.3}
+.hbody>small{display:block;color:var(--mute);font-size:13px}
+.hsum{font-size:13.5px;margin-top:4px}
+.hsongs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.hsongs span{font-size:12.5px;background:var(--soft);border-radius:999px;padding:2px 9px}
+.hsongs i{font-style:normal;color:var(--gold);font-weight:700}
+.hact{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.btn.sm{padding:6px 12px;font-size:14px}
+.nav2{width:44px;padding:9px 0;font-size:20px;line-height:1}
+
 .meta.one{grid-template-columns:1fr;margin-bottom:8px}
 .det{margin:0 0 14px}
 .det summary{cursor:pointer;color:var(--mute);font-size:14px;padding:4px 0}
@@ -816,6 +837,7 @@ function render() {
   const tab = S.tab || 'misa';
   let main;
   if (tab === 'cantos') main = cantosHTML();
+  else if (tab === 'hist') main = histHTML();
   else if (tab === 'biblio' || !c) main = setup();
   else main = body(c);
   root.innerHTML = topbar() + strip(c, se) + main + navHTML(tab);
@@ -825,11 +847,48 @@ function topbar() {
   return '<header class="top gut"><div class="topin"><span class="brand">' + LOGO + '<span class="bt"><b>Magnificat</b><small>Música · Fe · Liturgia</small></span></span>' + modosHTML() + '</div></header>';
 }
 function strip(c, se) {
-  const name = (S.tab === 'cantos') ? 'Cantos' : (S.tab === 'biblio' || !c) ? 'Biblioteca' : se.name;
-  return '<div class="strip gut"><div class="stripin"><span class="sib">' + ico(S.tab === 'cantos' ? 'note' : (S.tab === 'biblio' || !c) ? 'book' : se.icon, 'si') + '</span><span>' + esc(name) + '</span></div></div>';
+  const name = (S.tab === 'cantos') ? 'Cantos' : S.tab === 'hist' ? 'Mis Misas' : (S.tab === 'biblio' || !c) ? 'Biblioteca' : se.name;
+  return '<div class="strip gut"><div class="stripin"><span class="sib">' + ico(S.tab === 'cantos' ? 'note' : S.tab === 'hist' ? 'cal' : (S.tab === 'biblio' || !c) ? 'book' : se.icon, 'si') + '</span><span>' + esc(name) + '</span></div></div>';
+}
+function selOf(id) { return (S.sels && S.sels[id]) || (S.mem['sel:' + id]) || null; }
+function hasSel(s) { return !!(s && (Object.values(s.rows || {}).some(a => Array.isArray(a) && a.some(ch => !ch.day)) || s.misaId || (s.misa || '').trim())); }
+const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+function histHTML() {
+  if (!S.index.length) return '<main class="gut"><div class="card"><h3>Todavía no hay Misas</h3><p>Sube Liturgia y Canción en Biblioteca para empezar.</p></div></main>';
+  const t = todayISO(), f = S.hf || 'proximas', q = norm(S.hq || '').trim();
+  let list = S.index.filter(x => hasSel(selOf(x.id)));
+  const total = list.length;
+  if (f === 'proximas') list = list.filter(x => !x.iso || x.iso >= t);
+  else if (f === 'pasadas') list = list.filter(x => x.iso && x.iso < t).reverse();
+  if (q) list = list.filter(x => { const s = selOf(x.id); const txt = norm(x.title + ' ' + x.sub + ' ' + JSON.stringify(Object.values(s.rows || {})) + ' ' + (s.misaId || '') + ' ' + (s.misa || '')); return txt.includes(q); });
+  const chips = [['proximas', 'Próximas'], ['pasadas', 'Pasadas'], ['todas', 'Todas']].map(c => '<button class="chipf" data-hf="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>').join('');
+  let h = '<main class="gut"><div class="hhead"><div class="chips">' + chips + '</div><label class="srch">' + ico('search') + '<input id="hq" type="search" placeholder="Buscar Misa o canto…" value="' + esc(S.hq || '') + '" autocomplete="off" aria-label="Buscar en mis Misas"></label></div>';
+  h += '<p class="msg">' + total + (total === 1 ? ' Misa preparada' : ' Misas preparadas') + (f !== 'todas' || q ? ' · mostrando ' + list.length : '') + '</p><div id="hres">';
+  if (!list.length) h += '<div class="card"><p>' + (total ? 'No hay Misas en esta vista.' : 'Aún no has guardado ninguna selección. Prepara una Misa en Liturgia y aparecerá aquí.') + '</p></div>';
+  let month = '';
+  list.forEach(x => {
+    const m = x.iso ? titleCase(MESES[+x.iso.slice(5, 7) - 1]) + ' ' + x.iso.slice(0, 4) : 'Rituales';
+    if (m !== month) { month = m; h += '<h3 class="hmon">' + esc(m) + '</h3>'; }
+    const s = selOf(x.id), se = seasonOf(x);
+    const chosen = []; Object.values(s.rows || {}).forEach(a => (a || []).forEach(ch => { if (!ch.day && !chosen.some(c => c.t === ch.t)) chosen.push(ch); }));
+    const nrows = Object.values(s.rows || {}).filter(a => a && a.some(ch => !ch.day)).length;
+    const misa = (MISAS.find(mm => mm[0] === s.misaId) || [])[1] || (s.misa || '').trim();
+    const d = x.iso ? new Date(x.iso + 'T12:00:00') : null;
+    h += '<div class="hcard' + (x.iso && x.iso < t ? ' past' : '') + (S.cur && S.cur.id === x.id ? ' cur' : '') + '" style="--c:' + se.color + '"><div class="hdate">' + (d ? '<b>' + d.getDate() + '</b><span>' + DIAS[d.getDay()] + '</span>' : ico('star')) + '</div><div class="hbody"><b>' + esc(titleCase(x.title)) + '</b><small>' + esc((x.sub && /misa|vigilia/i.test(x.sub) ? titleCase(x.sub.split('~')[0].trim()) + ' · ' : '') + se.name + (cicloOf(x) ? ' · Año ' + cicloOf(x) : '')) + '</small>' +
+      '<div class="hsum">' + [nrows ? nrows + (nrows === 1 ? ' canto escogido' : ' cantos escogidos') : '', misa ? esc(misa) : '', s.hora ? esc(s.hora) : ''].filter(Boolean).join(' · ') + '</div>' +
+      (chosen.length ? '<div class="hsongs">' + chosen.slice(0, 4).map(ch => '<span>' + esc(ch.t) + (ch.n ? ' <i>' + esc(ch.n) + '</i>' : '') + '</span>').join('') + (chosen.length > 4 ? '<span class="more">+' + (chosen.length - 4) + '</span>' : '') + '</div>' : '') +
+      '<div class="hact"><button class="btn sm" data-hopen="' + esc(x.id) + '">Abrir</button><button class="btn sm" data-hsc="' + esc(x.id) + '">Partituras</button><button class="btn sm gold" data-hpdf="' + esc(x.id) + '">PDF</button></div></div></div>';
+  });
+  return h + '</div></main>';
+}
+async function withCel(id, fn) {
+  await openCel(id);
+  try { S.sel = await readSel(id); computeDays(); } catch (e) {}
+  S.tab = 'misa'; render(); scrollTo(0, 0);
+  if (fn) fn();
 }
 function navHTML(tab) {
-  const t = [['misa', 'Liturgia', 'church'], ['cantos', 'Cantos', 'note'], ['biblio', 'Biblioteca', 'book']];
+  const t = [['misa', 'Liturgia', 'church'], ['hist', 'Mis Misas', 'cal'], ['cantos', 'Cantos', 'note'], ['biblio', 'Biblioteca', 'book']];
   return '<nav class="bnav" aria-label="Secciones">' + t.map(x => '<button data-tab="' + x[0] + '" aria-current="' + (tab === x[0] ? 'page' : 'false') + '">' + ico(x[2]) + '<span>' + x[1] + '</span></button>').join('') + '</nav>';
 }
 function celCard(c) {
@@ -970,7 +1029,7 @@ function body(c) {
   const list = full ? S.rows.map(rowHTML).join('') : bigRows.map(rowHTML).join('');
   const syncNote = window.magnificatAuth && !window.magnificatAuth.user() ? '<button class="syncn" id="bSyncN">Inicia sesión para sincronizar tu teléfono y tu tableta ›</button>' : '';
   return '<main class="gut">' + syncNote + celCard(c) +
-    '<div class="tools2"><button class="btn ghost" id="bSetup">' + ico('book') + 'Libros y partituras</button><button class="btn ghost" id="bFull">' + (full ? 'Solo cantos' : 'Esquema completo') + '</button></div>' + ro +
+    '<div class="tools2"><button class="btn ghost nav2" id="bPrev" aria-label="Misa anterior">‹</button><button class="btn ghost nav2" id="bNext" aria-label="Misa siguiente">›</button><button class="btn ghost" id="bSetup">' + ico('book') + 'Libros y partituras</button><button class="btn ghost" id="bFull">' + (full ? 'Solo cantos' : 'Esquema completo') + '</button></div>' + ro +
     '<div class="selh"><h2>Selección Musical</h2><span>' + nsel + ' de ' + nsong + ' seleccionados</span></div><div class="pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
     meta + '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' +
     '<button class="btn gold wide" id="bPdf">' + ico('book') + 'Descargar esquema (PDF)</button>' +
@@ -1087,6 +1146,14 @@ function wire() {
   const pick = $('#pick'); if (pick) pick.onchange = () => openCel(pick.value);
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; if (S.tab === 'misa' && !S.cur && S.index.length) { openCel((S.lastCur && S.lastCur.id) || pickDefault()); return; } render(); scrollTo(0, 0); });
   const dt = $('details.det'); if (dt) dt.ontoggle = () => { S.detOpen = dt.open; };
+  document.querySelectorAll('[data-hf]').forEach(b => b.onclick = () => { S.hf = b.dataset.hf; render(); });
+  const hq = $('#hq'); if (hq) hq.oninput = () => { S.hq = hq.value; const pos = hq.selectionStart; render(); const n = $('#hq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } };
+  document.querySelectorAll('[data-hopen]').forEach(b => b.onclick = () => withCel(b.dataset.hopen));
+  document.querySelectorAll('[data-hsc]').forEach(b => b.onclick = () => withCel(b.dataset.hsc, showAllScores));
+  document.querySelectorAll('[data-hpdf]').forEach(b => b.onclick = () => withCel(b.dataset.hpdf, exportPDF));
+  const bpv = $('#bPrev'), bnx = $('#bNext');
+  const step = d => { const i = S.index.findIndex(x => S.cur && x.id === S.cur.id); const n = S.index[i + d]; if (n) openCel(n.id); };
+  if (bpv) bpv.onclick = () => step(-1); if (bnx) bnx.onclick = () => step(1);
   const bf = $('#bFull'); if (bf) bf.onclick = () => { S.full = !S.full; keepScroll(render); };
   const q = $('#q'); if (q) q.oninput = () => { S.q = q.value; const r = $('#qres'); if (r) { r.innerHTML = cantosRes(); wireRes(); } };
   wireRes();
@@ -1698,6 +1765,7 @@ async function start() {
   let first = true;
   const timer = setTimeout(() => { if (first) { S.ready = true; render(); toast('No se pueden leer los datos todavía'); } }, 10000);
   db.collection('rya').onSnapshot(snap => { S.ryaDb = {}; snap.docs.forEach(d => { S.ryaDb[d.id] = d.data().pages; }); if (S.cur) { computeDays(); keepScroll(render); } }, () => {});
+  db.collection('sel').onSnapshot(snap => { S.sels = {}; snap.docs.forEach(d => { S.sels[d.id] = d.data(); }); if (S.tab === 'hist') render(); }, () => {});
   db.collection('libros').onSnapshot(snap => {
     S.libros = snap.docs.map(d => Object.assign({ id: d.id }, JSON.parse(JSON.stringify(d.data()))));
     rebuildIndex();
