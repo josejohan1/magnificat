@@ -1,5 +1,5 @@
 /* Service worker: guarda la app y las librerías para que funcione sin internet */
-const CACHE = 'magnificat-v7';
+const CACHE = 'magnificat-v9';
 const CORE = ['./', './index.html', './shim.js', './firebase-config.js', './manifest.json', './icon-192.png', './icon-512.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',

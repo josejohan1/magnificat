@@ -588,7 +588,7 @@ var LyC = (function () {
     return cels.filter(function (c) { return c.sections.some(function (s) { return s.songs.length; }); });
   }
 
-  return { parse: parse, toLines: toLines, parseSong: parseSong };
+  return { parse: parse, toLines: toLines, parseSong: parseSong, parseColumn: parseColumn, hasRef: hasRef };
 })();
 if (typeof module !== 'undefined') module.exports = LyC;
 
@@ -622,6 +622,58 @@ var RyA = (function () {
   return { parse: parse };
 })();
 if (typeof module !== 'undefined') module.exports = RyA;
+
+/* Parser de "Música para Exequias Cristianas" (OCP).
+   Usa las funciones de LyC para los cantos y lee las lecturas del Ritual de Exequias.
+   Salida: { title, sections:[{name,rya,notes,songs}], lecturas:{primera,salmo,segunda,aclamacion,evangelio:[{cite,text}]} } */
+var Exq = (function () {
+  var KEYS = [[/^PRIMERA LECTURA/, 'primera'], [/^SALMO RESPONSORIAL/, 'salmo'], [/^SEGUNDA LECTURA/, 'segunda'], [/^ACLAMACI[ÓO]N ANTES DEL EVANGELIO/, 'aclamacion'], [/^EVANGELIO/, 'evangelio']];
+  function readKey(t) { for (var i = 0; i < KEYS.length; i++) if (KEYS[i][0].test(t)) return KEYS[i][1]; return null; }
+  function parseReadCol(lines, out, st) {
+    var body = lines.filter(function (L) { return L.h < 13.5 && !/^©/.test(L.t); });
+    if (!body.length) return;
+    var minX = Math.min.apply(null, body.map(function (L) { return L.x; }));
+    body.forEach(function (L) {
+      var k = readKey(L.t);
+      if (k && L.t === L.t.toUpperCase().replace(/\(CONT\.\)/, '(cont.)')) { st.key = k; st.cur = null; return; }
+      if (k && /^[A-ZÁÉÍÓÚÑ ]+(\(cont\.\))?$/.test(L.t)) { st.key = k; st.cur = null; return; }
+      if (!st.key) return;
+      if (L.x <= minX + 3 && /\d/.test(L.t)) { st.cur = { cite: L.t, text: '' }; out[st.key].push(st.cur); return; }
+      if (st.cur) st.cur.text = (st.cur.text ? st.cur.text + ' ' : '') + L.t;
+    });
+  }
+  function parse(pages) {
+    var cel = { sections: [], readings: [], outline: [] };
+    var st = { mode: 'songs', sec: null, read: null };
+    var lec = { primera: [], salmo: [], segunda: [], aclamacion: [], evangelio: [] };
+    var rst = { key: null, cur: null };
+    var inReads = false, title = '';
+    pages.forEach(function (pg) {
+      var mid = pg.w / 2;
+      var big = pg.items.filter(function (i) { return i.h >= 13.5 && i.s.trim(); });
+      if (!title) title = big.filter(function (i) { return i.y < 120; }).map(function (i) { return i.s.trim(); }).join(' ');
+      var rs = big.filter(function (i) { return /^LECTURAS DEL RITUAL/i.test(i.s.trim()); })[0];
+      var cut = inReads ? 0 : rs ? rs.y : 1e9;
+      if (rs) inReads = true;
+      var top = 90;
+      var songItems = pg.items.filter(function (i) { return i.y > top && i.y < cut - 2; });
+      var readItems = pg.items.filter(function (i) { return i.y > Math.max(top, cut) && i.h < 13.5; });
+      if (songItems.length) {
+        LyC.parseColumn(LyC.toLines(songItems.filter(function (i) { return i.x < mid; })), cel, st);
+        LyC.parseColumn(LyC.toLines(songItems.filter(function (i) { return i.x >= mid; })), cel, st);
+      }
+      if (readItems.length) {
+        parseReadCol(LyC.toLines(readItems.filter(function (i) { return i.x < mid; })), lec, rst);
+        parseReadCol(LyC.toLines(readItems.filter(function (i) { return i.x >= mid; })), lec, rst);
+      }
+    });
+    var sections = cel.sections.filter(function (s) { return s.songs.length; });
+    Object.keys(lec).forEach(function (k) { lec[k].forEach(function (r) { r.text = r.text.replace(/\s+/g, ' ').replace(/(\w)- (\w)/g, '$1$2').trim(); }); });
+    return { title: /EXEQUIAS/i.test(title) ? 'Exequias Cristianas' : (title || 'Exequias'), sections: sections, lecturas: lec };
+  }
+  return { parse: parse };
+})();
+if (typeof module !== 'undefined') module.exports = Exq;
 
 </script>
 <script>
@@ -717,7 +769,8 @@ function seasonOf(c) {
     marian: { color: '#2a6a9e', band: 'linear-gradient(115deg,#ffffff 0%,#eef6fd 40%,#a9d2ef 100%)', ink: '#14324a', edge: '0', meta: '#a9d2ef', light: 1 }
   };
   let k = 'white', name = 'Solemnidad';
-  if (/inmaculada|guadalupe|asuncion de la bienaventurada|madre de dios/.test(t)) { k = 'marian'; name = /guadalupe/.test(t) ? 'Fiesta de la Virgen María' : 'Solemnidad de la Virgen María'; }
+  if (/exequias/.test(t)) { k = 'violet'; name = 'Exequias'; }
+  else if (/inmaculada|guadalupe|asuncion de la bienaventurada|madre de dios/.test(t)) { k = 'marian'; name = /guadalupe/.test(t) ? 'Fiesta de la Virgen María' : 'Solemnidad de la Virgen María'; }
   else if (/iii domingo de adviento|iv domingo de cuaresma/.test(t)) { k = 'rose'; name = /adviento/.test(t) ? 'Adviento · Gaudete' : 'Cuaresma · Laetare'; }
   else if (/adviento/.test(t)) { k = 'violet'; name = 'Adviento'; }
   else if (/cuaresma|ceniza/.test(t)) { k = 'lent'; name = 'Cuaresma'; }
@@ -731,13 +784,17 @@ function seasonOf(c) {
   else if (/matrimonio|xv anos/.test(t)) name = 'Ritual';
   else if (/accion de gracias/.test(t)) name = 'Día de Acción de Gracias';
   const x = C[k];
-  return { key: k, icon: /viernes santo|ramos|santa cruz/.test(t) ? 'cross' : /pentecostes/.test(t) ? 'pentecostes' : k === 'red' ? 'flame' : k === 'green' ? 'ordinario' : /cuaresma|ceniza/.test(t) ? 'cuaresma' : /adviento/.test(t) ? 'adviento' : /difuntos/.test(t) ? 'candle' : /pascua|ascension|jueves santo/.test(t) ? 'pascua' : 'navidad', color: x.color, band: x.band || x.color, ink: x.ink || '#ffffff', edge: x.edge || '0', meta: x.meta || x.color, light: !!x.light, name };
+  return { key: k, icon: /viernes santo|ramos|santa cruz/.test(t) ? 'cross' : /pentecostes/.test(t) ? 'pentecostes' : k === 'red' ? 'flame' : k === 'green' ? 'ordinario' : /cuaresma|ceniza/.test(t) ? 'cuaresma' : /adviento/.test(t) ? 'adviento' : /difuntos|exequias/.test(t) ? 'candle' : /pascua|ascension|jueves santo/.test(t) ? 'pascua' : 'navidad', color: x.color, band: x.band || x.color, ink: x.ink || '#ffffff', edge: x.edge || '0', meta: x.meta || x.color, light: !!x.light, name };
 }
 
 /* ---------- filas del esquema ---------- */
 const DEFAULT_OUTLINE = ['RITOS INICIALES', '2|Canto de Entrada (acogimiento)', '2|Acto Penitencial', '2|Gloria', 'LITURGIA DE LA PALABRA', '1|Primera Lectura', '2|Salmo Responsorial', '1|Segunda Lectura', '2|Aclamación Antes del Evangelio', '1|Evangelio', 'LITURGIA EUCARÍSTICA', '2|Música para la Preparación de las Ofrendas', '2|Santo', '2|Misterio de la fe', '2|Amén', '2|Cordero de Dios', '2|Canto de Comunión', 'RITO DE CONCLUSIÓN', '2|Canto de Salida']
   .map(s => s.includes('|') ? { t: s.split('|')[1], lvl: +s[0], head: false } : { t: s, lvl: 0, head: true });
-const STEMS = [['alabanza', 'comunion'], ['entrada', 'entrada'], ['secuencia', 'secuencia'], ['ofrenda', 'ofrendas'], ['comunion', 'comunion'], ['salida', 'salida'], ['traslado', 'traslado'], ['ceniza', 'ceniza'], ['lavatorio', 'lavatorio'], ['adoracion', 'adoracion'], ['cruz', 'cruz'], ['bautismo', 'bautismo'], ['confirmacion', 'confirmacion'], ['aspersion', 'aspersion'], ['bendicion del agua', 'aspersion'], ['letania', 'letania'], ['lucernario', 'lucernario'], ['procesion', 'lucernario'], ['pregon', 'lucernario'], ['flores', 'flores'], ['ramos', 'ramos'], ['palmas', 'ramos'], ['aclamacion antes', 'aclamacion'], ['aleluya', 'aclamacion'], ['salmo', 'salmo']];
+const mkOutline = a => a.map(s => s.includes('|') ? { t: s.split('|')[1], lvl: +s[0], head: false } : { t: s, lvl: 0, head: true });
+const EXQ_MISA = mkOutline(['RITOS INICIALES', '2|Canto de Entrada (acogimiento)', 'LITURGIA DE LA PALABRA', '1|Primera Lectura', '2|Salmo Responsorial', '1|Segunda Lectura', '2|Aclamación Antes del Evangelio', '1|Evangelio', '1|Homilía', '1|Oración Universal', 'LITURGIA EUCARÍSTICA', '2|Preparación de las Ofrendas', '2|Santo', '2|Misterio de la fe', '2|Amén', '2|Padrenuestro', '2|Cordero de Dios', '2|Canto de Comunión', 'ÚLTIMA RECOMENDACIÓN Y DESPEDIDA', '2|Cántico de Despedida', '2|Procesión al lugar de sepultura']);
+const EXQ_PALABRA = mkOutline(['RITOS INICIALES', '2|Canto de Entrada (acogimiento)', 'LITURGIA DE LA PALABRA', '1|Primera Lectura', '2|Salmo Responsorial', '1|Segunda Lectura', '2|Aclamación Antes del Evangelio', '1|Evangelio', '1|Homilía', '1|Oración Universal', '2|Padrenuestro', 'ÚLTIMA RECOMENDACIÓN Y DESPEDIDA', '2|Cántico de Despedida', '2|Procesión al lugar de sepultura']);
+const LEC_KEYS = [['primera lectura', 'primera', 'PRIMERA LECTURA'], ['segunda lectura', 'segunda', 'SEGUNDA LECTURA'], ['aclamacion antes', 'aclamacion', 'ACLAMACIÓN ANTES DEL EVANGELIO'], ['evangelio', 'evangelio', 'EVANGELIO']];
+const STEMS = [['alabanza', 'comunion'], ['entrada', 'entrada'], ['secuencia', 'secuencia'], ['ofrenda', 'ofrendas'], ['comunion', 'comunion'], ['salida', 'salida'], ['traslado', 'traslado'], ['ceniza', 'ceniza'], ['lavatorio', 'lavatorio'], ['adoracion', 'adoracion'], ['cruz', 'cruz'], ['bautismo', 'bautismo'], ['confirmacion', 'confirmacion'], ['aspersion', 'aspersion'], ['bendicion del agua', 'aspersion'], ['letania', 'letania'], ['lucernario', 'lucernario'], ['procesion', 'lucernario'], ['pregon', 'lucernario'], ['flores', 'flores'], ['ramos', 'ramos'], ['palmas', 'ramos'], ['aclamacion antes', 'aclamacion'], ['aleluya', 'aclamacion'], ['salmo', 'salmo'], ['despedida', 'despedida'], ['sepultura', 'sepultura']];
 function buildRows(c) {
   const out = c.outline && c.outline.length ? c.outline : DEFAULT_OUTLINE;
   const secs = c.sections || [];
@@ -762,11 +819,16 @@ function buildRows(c) {
       if (/lectura|evangelio|epistola/.test(rk) && rd && !r.cite) r.cite = rd.cite;
       if (r.kind === 'read' && /\d/.test(o.t)) r.cite = '';
     }
+    if (c.tipo === 'exq') {
+      const lk = LEC_KEYS.find(x => n.startsWith(x[0]));
+      const li = lk ? secs.findIndex(s => s.lec === lk[1]) : -1;
+      if (li >= 0) { r.kind = 'song'; r.lec = lk[1]; r.sec = li; r.cite = ''; used.add(li); rows.push(r); return; }
+    }
     if (r.kind === 'song') {
       if (/^salmo responsorial/.test(n) && salmoSubs.length) { const k = nth['salmo responsorial'] - 1; if (salmoSubs[k] != null) r.sec = salmoSubs[k]; }
       if (r.sec == null) for (const [stem, key] of STEMS) {
         if (!n.includes(stem)) continue;
-        const idx = secs.findIndex(s => norm(s.name).includes(key) && !/^\d+\./.test(s.name) || (key !== 'salmo' && norm(s.name).includes(key)));
+        const idx = secs.findIndex(s => !s.lec && norm(s.name).includes(key) && !/^\d+\./.test(s.name) || (key !== 'salmo' && norm(s.name).includes(key)));
         if (idx >= 0) { r.sec = idx; break; }
       }
       if (r.sec != null) used.add(r.sec);
@@ -775,7 +837,7 @@ function buildRows(c) {
   });
   // Ordinario: asegurar Señor, ten piedad (Acto Penitencial) y Gloria
   const tn = norm(c.title);
-  if (!/viernes santo|ramos|ceniza/.test(tn)) {
+  if (c.tipo !== 'exq' && !/viernes santo|ramos|ceniza/.test(tn)) {
     let ky = rows.find(r => r.slot === 'kyrie');
     if (ky && !/ten piedad|kyrie/.test(norm(ky.label))) ky.label = ky.label.replace(/ o Rito para la Aspersi[óo]n del Agua/i, '') + ' (Señor, ten piedad)' + (/aspersi/i.test(ky.label) ? ' o Aspersión del Agua' : '');
     if (!ky) {
@@ -790,8 +852,8 @@ function buildRows(c) {
     }
   }
   // secciones sin fila: añadir antes de RITO DE CONCLUSIÓN
-  const extra = secs.map((s, i) => i).filter(i => !used.has(i) && secs[i].songs.length && !salmoSubs.includes(i));
-  if (extra.length) {
+  const extra = secs.map((s, i) => i).filter(i => !used.has(i) && !secs[i].lec && secs[i].songs.length && !salmoSubs.includes(i));
+  if (extra.length && c.tipo !== 'exq') {
     let at = rows.findIndex(r => r.head && /conclusion/.test(norm(r.label)));
     if (at < 0) at = rows.length;
     const add = extra.map(i => ({ key: 'x' + i, label: titleCase(secs[i].name.replace(/^\d+\.\s*/, '')), lvl: 2, head: false, sec: i, kind: 'song', cite: '', resp: '' }));
@@ -813,7 +875,7 @@ function otherRefs(s) {
   return p.join(' · ');
 }
 function songKey(s) { return norm(s.t + '|' + (s.a || '')); }
-function toChoice(s) { return { t: s.t, a: s.a || '', n: s.r && s.r.FC4 ? s.r.FC4 : '', o: otherRefs(s), rya: s.r && s.r.RyA ? s.r.RyA : '' }; }
+function toChoice(s) { if (s.lec) return { t: s.t, a: s.txt || '', n: '', o: '', rya: '', lec: 1 }; return { t: s.t, a: s.a || '', n: s.r && s.r.FC4 ? s.r.FC4 : '', o: otherRefs(s), rya: s.r && s.r.RyA ? s.r.RyA : '' }; }
 function choiceNum(ch) { return ch.n ? 'FC4 ' + ch.n : ch.rya ? 'RyA p. ' + ch.rya : ''; }
 function ryaFor(sec) {
   if (!sec || !S.cur) return '';
@@ -929,7 +991,7 @@ function histHTML() {
 async function delSel(id) {
   const x = S.index.find(i => i.id === id) || {};
   const md = modal('Eliminar selección');
-  md.mb.innerHTML = '<div class="cpbox"><p style="margin:0 0 6px">¿Eliminar la selección musical de</p><p style="margin:0 0 10px"><b>' + esc(celLabel(x)) + '</b>?</p><p class="msg">Se borran los cantos escogidos, la misa cantada, la hora, el ministro y las notas. La Misa sale de Mis Misas. Esto no se puede deshacer.</p><div class="row3"><button class="btn del" id="dGo">Eliminar</button><button class="btn" id="dNo">Cancelar</button></div><p class="msg" id="dMsg" aria-live="polite"></p></div>';
+  md.mb.innerHTML = '<div class="cpbox"><p style="margin:0 0 6px">¿Eliminar la selección musical de</p><p style="margin:0 0 10px"><b>' + esc(celLabel(x)) + '</b>?</p><p class="msg">' + (/^exq-/.test(id) ? 'Se borra este funeral completo: sus cantos, lecturas, hora y notas. Sale de Liturgia y de Mis Misas.' : 'Se borran los cantos escogidos, la misa cantada, la hora, el ministro y las notas. La Misa sale de Mis Misas.') + ' Esto no se puede deshacer.</p><div class="row3"><button class="btn del" id="dGo">Eliminar</button><button class="btn" id="dNo">Cancelar</button></div><p class="msg" id="dMsg" aria-live="polite"></p></div>';
   md.mb.querySelector('#dNo').onclick = () => md.m.remove();
   md.mb.querySelector('#dGo').onclick = async () => {
     try {
@@ -937,7 +999,8 @@ async function delSel(id) {
       delete S.mem['sel:' + id];
       if (S.db) await S.db.doc('sel/' + id).delete();
       if (S.sels) delete S.sels[id];
-      md.m.remove(); toast('Selección eliminada'); render();
+      if (/^exq-/.test(id)) { await delExqCel(id); if (S.tab === 'misa' && !S.cur && S.index.length) { md.m.remove(); toast('Funeral eliminado'); openCel(pickDefault()); return; } }
+      md.m.remove(); toast(/^exq-/.test(id) ? 'Funeral eliminado' : 'Selección eliminada'); render();
     } catch (e) { md.mb.querySelector('#dMsg').textContent = 'No se pudo eliminar: ' + ((e && e.message) || e); }
   };
 }
@@ -980,7 +1043,7 @@ async function buildSongIndex() {
     const el = document.getElementById('sidx'); if (el) el.textContent = 'Preparando la lista de cantos del año… ' + k + ' de ' + S.index.length;
     let c = null; try { c = await getCel(x.id); } catch (e) {}
     if (!c) continue;
-    (c.sections || []).forEach(sec => (sec.songs || []).forEach(sg => {
+    (c.sections || []).forEach(sec => !sec.lec && (sec.songs || []).forEach(sg => {
       const key = norm(sg.t) + '|' + (sg.r && sg.r.FC4 || norm(sg.a));
       let e = map.get(key); if (!e) { e = { t: sg.t, a: sg.a || '', r: sg.r || {}, oct: sg.oct || [], uses: [] }; map.set(key, e); }
       if (!e.uses.some(u => u.id === x.id && u.sec === secLabel(sec.name))) e.uses.push({ id: x.id, iso: x.iso, title: x.title, sec: secLabel(sec.name) });
@@ -1015,7 +1078,7 @@ function header(c, se) {
   return '<header class="band gut"><div class="bandin"><div>' + top + '<p class="season">' + esc(se.name) + '</p><h1>' + esc(titleCase(c.title)) + '</h1><p class="date">' + esc(dateTxt) + '</p></div>' + boardHTML() + '</div></header>';
 }
 function eff(r) { const v = S.sel.rows[r.key]; return Array.isArray(v) ? v : (r.day ? [r.day] : []); }
-function isSingle(r) { return !!r.slot || /^(salmo responsorial|aclamacion antes|secuencia)/.test(norm(r.label)); }
+function isSingle(r) { return !!r.slot || !!r.lec || /^(salmo responsorial|aclamacion antes|secuencia)/.test(norm(r.label)); }
 function ryaIdxFor() {
   const y = S.cur && S.cur.libro ? S.cur.libro.split('-')[1] : '';
   return (S.ryaLocal && (!y || !S.ryaLocal.year || S.ryaLocal.year === y) ? S.ryaLocal.pages : null) || (S.ryaDb[y] || null);
@@ -1055,11 +1118,11 @@ function computeDays() {
   const ms = misaSel();
   S.rows.forEach(r => {
     if (r.slot) { r.all = MISAS.map(m => [m[1], m[2].filter(p => p[1] === r.slot).map(p => ({ t: p[2], a: m[1], n: String(p[0]), o: '', rya: '', ord: 1 }))]).filter(x => x[1].length); r.opts = ms ? ms[2].filter(p => p[1] === r.slot).map(p => ({ t: p[2], a: ms[1], n: String(p[0]), o: '', rya: '', ord: 1 })) : []; r.day = r.optional ? null : (r.opts[0] || null); return; }
-    if (r.head || r.kind !== 'song') return; if (/^salmo responsorial/.test(norm(r.label))) k++; r.day = dayChoice(r, k);
+    if (r.head || r.kind !== 'song' || r.lec) return; if (/^salmo responsorial/.test(norm(r.label))) k++; r.day = dayChoice(r, k);
   });
 }
 function boardHTML() {
-  const slots = S.rows.filter(r => r.kind === 'song' && (r.sec != null || r.day) && !/aclamacion antes|alabanza/.test(norm(r.label)));
+  const slots = S.rows.filter(r => r.kind === 'song' && !r.lec && (r.sec != null || r.day) && !/aclamacion antes|alabanza/.test(norm(r.label)));
   const seen = new Set(); const list = [];
   slots.forEach(r => { const k = shortLabel(r); if (seen.has(k) && !eff(r).length) return; seen.add(k); list.push(r); });
   const show = list.slice(0, 6);
@@ -1084,12 +1147,12 @@ function body(c) {
   const nsel = bigRows.filter(r => eff(r).length).length, nsong = bigRows.length;
   const pct = nsong ? Math.round(nsel / nsong * 100) : 0;
   const ro = ed ? '' : '<p class="ro">Estás viendo la selección. Solo quien prepara la Misa puede cambiarla.</p>';
-  const reads = (c.readings || []).length ? '<details class="reads"><summary>Lecturas y antífonas</summary><dl>' + c.readings.map(r => '<dt>' + esc(titleCase(r.label)) + '</dt><dd>' + esc(r.cite) + (r.text ? ' — ' + esc(r.text.length > 220 ? r.text.slice(0, 220) + '…' : r.text) : '') + '</dd>').join('') + '</dl></details>' : '';
+  const reads = (c.readings || []).length ? '<details class="reads"><summary>' + (c.tipo === 'exq' ? 'Salmos del Ritual de Exequias' : 'Lecturas y antífonas') + '</summary><dl>' + c.readings.map(r => '<dt>' + esc(titleCase(r.label)) + '</dt><dd>' + esc(r.cite) + (r.text ? ' — ' + esc(r.text.length > 220 ? r.text.slice(0, 220) + '…' : r.text) : '') + '</dd>').join('') + '</dl></details>' : '';
   const full = !!S.full;
   const list = full ? S.rows.map(rowHTML).join('') : bigRows.map(rowHTML).join('');
   const syncNote = window.magnificatAuth && !window.magnificatAuth.user() ? '<button class="syncn" id="bSyncN">Inicia sesión para sincronizar tu teléfono y tu tableta ›</button>' : '';
   return '<main class="gut">' + syncNote + celCard(c) +
-    '<div class="tools2"><button class="btn ghost nav2" id="bPrev" aria-label="Misa anterior">‹</button><button class="btn ghost nav2" id="bNext" aria-label="Misa siguiente">›</button><button class="btn ghost" id="bSetup">' + ico('book') + 'Libros y partituras</button><button class="btn ghost" id="bFull">' + (full ? 'Solo cantos' : 'Esquema completo') + '</button></div>' + ro +
+    '<div class="tools2"><button class="btn ghost nav2" id="bPrev" aria-label="Misa anterior">‹</button><button class="btn ghost nav2" id="bNext" aria-label="Misa siguiente">›</button><button class="btn ghost" id="bSetup">' + ico('book') + 'Libros y partituras</button><button class="btn ghost" id="bFull">' + (full ? 'Solo cantos' : 'Esquema completo') + '</button>' + (ed ? (c.tipo === 'exq' ? '<button class="btn ghost" id="bExqEd">' + ico('candle') + 'Datos del funeral</button>' : '') + '<button class="btn ghost" id="bExqNew">' + ico('candle') + 'Nueva Misa de exequias</button>' : '') + '</div>' + ro +
     '<div class="selh"><h2>Selección Musical</h2><span>' + nsel + ' de ' + nsong + ' seleccionados</span></div><div class="pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
     meta + '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' + saveBarHTML() +
     '<button class="btn gold wide" id="bPdf">' + ico('book') + 'Descargar esquema (PDF)</button>' +
@@ -1115,7 +1178,7 @@ function optHTML(r, ch, extra) {
   const num = choiceNum(ch);
   return '<label class="op' + (on ? ' on' : '') + (ch.day ? ' day' : '') + (ed ? '' : ' dis') + '"><input type="checkbox" class="rnd' + (isSingle(r) ? ' one' : '') + '" data-k="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '"' + (on ? ' checked' : '') + (ed ? '' : ' disabled') + '>' +
     '<span class="ot">' + (ch.day ? '<span class="tag">' + (/^Aclamaci/.test(ch.t) ? 'Aclamación del día' : 'Salmo del día') + ' · Responde y Aclama</span>' : '') + '<span class="t">' + esc(ch.t) + '</span>' + (ch.a ? ' <span class="a">' + esc(ch.a) + '</span>' : '') + (extra ? ' <span class="a">· ' + esc(extra) + '</span>' : '') + (ch.o ? '<span class="o">' + esc(ch.o) + '</span>' : '') + '</span>' +
-    '<span class="fc' + (ch.n ? '' : ' no') + '">' + (num ? esc(num) : ch.c ? (ch.file ? 'partitura propia' : 'propio') : 'no está en FC4') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n) + '">Ver partitura</button>' : '') + '</span>' +
+    (ch.lec ? '<span class="fc no"></span>' : '<span class="fc' + (ch.n ? '' : ' no') + '">' + (num ? esc(num) : ch.c ? (ch.file ? 'partitura propia' : 'propio') : 'no está en FC4') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n) + '">Ver partitura</button>' : '') + '</span>') +
     (ch.c && ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</label>';
 }
 function rowHTML(r) {
@@ -1142,16 +1205,16 @@ function rowHTML(r) {
     }
     const known = new Set([r.day].concat(r.opts || [], r.slot && r.all ? r.all.flatMap(x => x[1]) : [], sec ? sec.songs.map(toChoice) : []).filter(Boolean).map(songKey));
     chosen.filter(ch => !known.has(songKey(ch))).forEach(ch => opts.push(optHTML(r, ch)));
-    if (S.more === r.key) c.sections.forEach((s, i) => { if (i === r.sec || !s.songs.length) return; opts.push('<div class="grp">' + esc(titleCase(s.name)) + '</div>'); sortSongs(s.songs).forEach(x => opts.push(optHTML(r, toChoice(x)))); });
+    if (S.more === r.key) c.sections.forEach((s, i) => { if (i === r.sec || !s.songs.length || s.lec) return; opts.push('<div class="grp">' + esc(titleCase(s.name)) + '</div>'); sortSongs(s.songs).forEach(x => opts.push(optHTML(r, toChoice(x)))); });
     if (ed) {
       v += '<div class="opts">' + opts.join('') + '</div>';
       if (r.slot && r.opts && r.opts.length) v += '<div class="tools"><button class="lnk" data-more="' + esc(r.key) + '">' + (S.more === r.key ? 'Ocultar otras misas' : 'Partes de otras misas') + '</button></div>';
-      if (!r.slot) v += '<div class="tools">' + (r.day && r.day.rya ? '<button class="lnk" data-ryav="' + esc(r.day.rya) + '">Ver partitura del salmo</button>' : '') + '<button class="lnk" data-more="' + esc(r.key) + '">' + (S.more === r.key ? 'Ocultar otros momentos' : 'Cantos de otros momentos') + '</button></div>';
-      if (!r.slot) v += ytHTML(r);
+      if (!r.slot && !r.lec) v += '<div class="tools">' + (r.day && r.day.rya ? '<button class="lnk" data-ryav="' + esc(r.day.rya) + '">Ver partitura del salmo</button>' : '') + '<button class="lnk" data-more="' + esc(r.key) + '">' + (S.more === r.key ? 'Ocultar otros momentos' : 'Cantos de otros momentos') + '</button></div>';
+      if (!r.slot && !r.lec) v += ytHTML(r);
     } else {
       v += '<div class="opts">' + (chosen.length ? chosen.map(ch => optHTML(r, ch)).join('') : '<div class="ph">Sin escoger</div>') + '</div>';
       if (r.day && r.day.rya) v += '<div class="tools"><button class="lnk" data-ryav="' + esc(r.day.rya) + '">Ver partitura del salmo</button></div>';
-      if (!r.slot) v += ytHTML(r);
+      if (!r.slot && !r.lec) v += ytHTML(r);
     }
   } else {
     if (r.cite) v += '<div class="cite">' + esc(r.cite) + '</div>';
@@ -1159,14 +1222,14 @@ function rowHTML(r) {
     if (!chosen.length && r.kind === 'ord' && misaName().trim()) v += '<div class="ph">' + esc(misaName().trim()) + '</div>';
     if (!ed && !chosen.length && !(r.kind === 'ord' && S.sel.misa) && !r.cite) v += '<div class="ph">—</div>';
   }
-  if (ed) v += '<form class="add" data-add="' + esc(r.key) + '"><input placeholder="' + (r.kind === 'read' ? 'Lector o nota' : r.kind === 'song' ? 'Escribir otro canto (título y número)…' : 'Escribir…') + '" aria-label="Escribir en ' + esc(r.label) + '" autocomplete="off">' + (r.kind === 'song' ? '<label class="btn sm att" title="Subir partitura (PDF o foto)">' + ico('clip') + '<span>Partitura</span><input type="file" class="vh" accept="application/pdf,image/*" data-att="' + esc(r.key) + '"></label>' : '') + '</form><p class="atth">Escribe el nombre y toca «Partitura» para subir el PDF o una foto de la hoja de música.</p>';
+  if (ed) v += '<form class="add" data-add="' + esc(r.key) + '"><input placeholder="' + (r.lec === 'aclamacion' ? 'Otra cita, o el Aleluya cantado (título y número)…' : r.lec ? 'Escribir otra cita…' : r.kind === 'read' ? 'Lector o nota' : r.kind === 'song' ? 'Escribir otro canto (título y número)…' : 'Escribir…') + '" aria-label="Escribir en ' + esc(r.label) + '" autocomplete="off">' + (r.kind === 'song' && (!r.lec || r.lec === 'aclamacion') ? '<label class="btn sm att" title="Subir partitura (PDF o foto)">' + ico('clip') + '<span>Partitura</span><input type="file" class="vh" accept="application/pdf,image/*" data-att="' + esc(r.key) + '"></label>' : '') + '</form>' + (r.lec && r.lec !== 'aclamacion' ? '' : '<p class="atth">Escribe el nombre y toca «Partitura» para subir el PDF o una foto de la hoja de música.</p>');
   const big = (r.kind === 'song' && (sec || r.day)) || !!(r.slot && r.all && r.all.length);
   if (big) {
     const open = S.open.has(r.key);
-    const sub = [r.cite, r.slot ? misaName().trim() : '', sec ? (sec.songs.length + (r.day ? 1 : 0)) + ' sugerencias' : ''].filter(Boolean).join(' · ');
+    const sub = [r.cite, r.slot ? misaName().trim() : '', sec ? (sec.songs.length + (r.day ? 1 : 0)) + (r.lec ? ' opciones' : ' sugerencias') : ''].filter(Boolean).join(' · ');
     const summ = chosen.length ? chosen.map(ch => '<span class="sm"><b>' + esc(ch.t) + '</b>' + (choiceNum(ch) ? ' <span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + '</span>').join('') : '<span class="sm none">' + (r.optional ? 'Sin Gloria' : r.slot && !misaSel() && misaName().trim() ? esc(misaName().trim()) : r.slot && !misaSel() ? 'Escoge la misa cantada' : 'Sin escoger') + '</span>';
-    const sm2 = chosen.length ? chosen.map(ch => esc(ch.t) + (choiceNum(ch) ? ' · <b>' + esc(choiceNum(ch)) + '</b>' : '')).join('<br>') : esc(r.optional ? 'Sin Gloria · ' + r.optional : r.slot && !misaSel() && misaName().trim() ? misaName().trim() : r.slot && !misaSel() ? 'Escoge la misa cantada' : 'Seleccionar canto' + (sec ? ' · ' + (sec.songs.length + (r.day ? 1 : 0)) + ' sugerencias' : ''));
-    return '<div class="row big acc' + (open ? ' open' : '') + (chosen.length ? ' done' : '') + '" data-row="' + esc(r.key) + '"><button class="rh" data-tog="' + esc(r.key) + '" aria-expanded="' + open + '"><span class="ic">' + ico(chosen.length ? 'check' : 'note') + '</span><span class="tx"><b>' + esc(r.label) + '</b><small>' + sm2 + '</small></span>' + ico('chev', 'chev') + '</button>' + (open ? '<div class="rv">' + v + '</div>' : '') + '</div>';
+    const sm2 = chosen.length ? chosen.map(ch => esc(ch.t) + (choiceNum(ch) ? ' · <b>' + esc(choiceNum(ch)) + '</b>' : '')).join('<br>') : esc(r.optional ? 'Sin Gloria · ' + r.optional : r.slot && !misaSel() && misaName().trim() ? misaName().trim() : r.slot && !misaSel() ? 'Escoge la misa cantada' : (r.lec ? 'Escoger lectura' : 'Seleccionar canto') + (sec ? ' · ' + (sec.songs.length + (r.day ? 1 : 0)) + (r.lec ? ' opciones' : ' sugerencias') : ''));
+    return '<div class="row big acc' + (open ? ' open' : '') + (chosen.length ? ' done' : '') + '" data-row="' + esc(r.key) + '"><button class="rh" data-tog="' + esc(r.key) + '" aria-expanded="' + open + '"><span class="ic">' + ico(chosen.length ? 'check' : r.lec ? 'book' : 'note') + '</span><span class="tx"><b>' + esc(r.label) + '</b><small>' + sm2 + '</small></span>' + ico('chev', 'chev') + '</button>' + (open ? '<div class="rv">' + v + '</div>' : '') + '</div>';
   }
   return '<div class="row' + (big ? ' big' : '') + '" data-row="' + esc(r.key) + '"><div class="rl">' + esc(r.label) + (big && r.cite ? '<small>' + esc(r.cite) + '</small>' : '') + (big && sec ? '<small>' + (sec.songs.length + (r.day ? 1 : 0)) + ' sugerencias</small>' : '') + (big && r.slot ? '<small>' + esc(misaName()) + '</small>' : '') + (r.optional && (big || r.slot) ? '<small class="opt">' + esc(r.optional) + '</small>' : '') + '</div><div class="rv">' + v + '</div></div>';
 }
@@ -1204,7 +1267,13 @@ function setup() {
   } else if (!S.libros.length) {
     h += '<div class="card"><h3>Aún no hay libros</h3><p>Cuando el director suba Liturgia y Canción, aquí verás los cantos de cada Misa.</p></div>';
   }
-  if (S.libros.length) h += '<div class="card"><h3>Libros guardados</h3>' + S.libros.map(l => '<p style="margin:0 0 4px;color:var(--ink)">' + esc(l.titulo) + ' · ' + (l.cels || []).length + ' celebraciones</p>').join('') + '</div>';
+  if (ed || exqLibro()) {
+    const xl = exqLibro(), tp = xl && xl.tpl;
+    h += '<div class="card"><h3>Exequias cristianas</h3><p>Sube el PDF de <b>Música para Exequias Cristianas</b>. Con él puedes crear una Misa de exequias para cada funeral, con sus cantos sugeridos y las lecturas del Ritual para escoger.</p>' +
+      (tp ? '<p class="msg">Listo: ' + tp.sections.length + ' momentos con ' + tp.sections.reduce((a, x) => a + x.songs.length, 0) + ' cantos y ' + Object.values(tp.lecturas || {}).reduce((a, b) => a + b.length, 0) + ' lecturas · ' + (xl.cels || []).length + ' funerales creados.</p>' + (ed ? '<p><button class="btn gold" id="bExqNew">' + ico('candle') + 'Nueva Misa de exequias</button></p>' : '') : '') +
+      (ed ? '<label class="drop"><input type="file" id="fExq" accept="application/pdf"><b>' + (tp ? 'Cambiar el PDF de Exequias' : 'Elegir PDF de Exequias Cristianas') + '</b></label><div class="msg" id="exqMsg" aria-live="polite">' + esc(S.exqUp || '') + '</div>' : '') + '</div>';
+  }
+  if (S.libros.filter(l => l.id !== 'exequias').length) h += '<div class="card"><h3>Libros guardados</h3>' + S.libros.filter(l => l.id !== 'exequias').map(l => '<p style="margin:0 0 4px;color:var(--ink)">' + esc(l.titulo) + ' · ' + (l.cels || []).length + ' celebraciones</p>').join('') + '</div>';
   h += '<div class="card"><h3>Responde y Aclama</h3><p>Abre el PDF del libro de salmos para ver la partitura de cada salmo desde la app. Se guarda solo en este dispositivo y no se comparte con nadie, como pide la licencia del libro electrónico.</p>' +
     '<label class="drop"><input type="file" id="fRya2" accept="application/pdf"><b>' + (S.ryaLocal ? 'Cargado: ' + S.rya.numPages + ' páginas, salmos del día listos · cambiar' : S.rya ? 'Leyendo los salmos de cada domingo…' : 'Elegir PDF de Responde y Aclama') + '</b></label></div>';
   h += '<div class="card"><h3>Flor y Canto, 4ª edición</h3><p>Abre el PDF de Flor y Canto para ver la partitura de cada canto con su número FC4. Igual que Responde y Aclama, se guarda solo en este dispositivo y no se comparte.</p>' +
@@ -1227,6 +1296,9 @@ function wire() {
   const ho = $('#hord'); if (ho) ho.onchange = () => { S.hord = ho.value; render(); };
   const ht = $('#htiempo'); if (ht) ht.onchange = () => { S.htiempo = ht.value; render(); };
   const bsv = $('#bSave'); if (bsv) bsv.onclick = saveToHist;
+  document.querySelectorAll('#bExqNew').forEach(b => b.onclick = () => exqDialog(false));
+  const bxe = $('#bExqEd'); if (bxe) bxe.onclick = () => exqDialog(true);
+  const fx = $('#fExq'); if (fx) fx.onchange = () => fx.files[0] && importExq(fx.files[0]);
   document.querySelectorAll('[data-hsc]').forEach(b => b.onclick = () => withCel(b.dataset.hsc, showAllScores));
   document.querySelectorAll('[data-hpdf]').forEach(b => b.onclick = () => withCel(b.dataset.hpdf, exportPDF));
   const bpv = $('#bPrev'), bnx = $('#bNext');
@@ -1434,6 +1506,104 @@ async function importLyC(file) {
     console.error(e);
     setUp(0, 'No se pudo leer el PDF: ' + ((e && e.message) || e));
   }
+}
+/* ---------- Exequias cristianas ---------- */
+function exqLibro() { return S.libros.find(l => l.id === 'exequias') || null; }
+async function importExq(file) {
+  if (!S.canEdit) return;
+  try {
+    S.exqUp = 'Leyendo ' + file.name + '…'; render();
+    const pages = await extractPages(file, (p, n) => { S.exqUp = 'Leyendo página ' + p + ' de ' + n + '…'; const el = $('#exqMsg'); if (el) el.textContent = S.exqUp; });
+    const tpl = Exq.parse(pages);
+    const nl = Object.values(tpl.lecturas).reduce((a, b) => a + b.length, 0);
+    if (tpl.sections.length < 3) { S.exqUp = 'Este PDF no parece ser Música para Exequias Cristianas: no encontré los momentos con cantos.'; render(); return; }
+    const old = exqLibro();
+    const libro = { titulo: 'Exequias cristianas', tipo: 'exq', cels: (old && old.cels) || [], tpl, subido: Date.now() };
+    if (S.db) await S.db.doc('libros/exequias').set(libro);
+    else { S.libros = S.libros.filter(l => l.id !== 'exequias').concat([Object.assign({ id: 'exequias' }, libro)]); rebuildIndex(); }
+    S.exqUp = '';
+    toast('Exequias listas: ' + tpl.sections.length + ' momentos con cantos y ' + nl + ' lecturas');
+    render();
+  } catch (e) { console.error(e); S.exqUp = 'No se pudo leer el PDF: ' + ((e && e.message) || e); render(); }
+}
+function exqCel(tpl, d) {
+  const sections = JSON.parse(JSON.stringify(tpl.sections));
+  LEC_KEYS.forEach(([, k, name]) => { const L = (tpl.lecturas || {})[k] || []; if (L.length) sections.push({ name, lec: k, rya: '', notes: [], songs: L.map(x => ({ t: x.cite, a: '', txt: x.text, r: {}, oct: [], lec: 1 })) }); });
+  const readings = ((tpl.lecturas || {}).salmo || []).map(x => ({ label: 'Salmo', cite: x.cite, text: x.text }));
+  return { libro: 'exequias', tipo: 'exq', forma: d.forma, difunto: d.difunto, title: 'Exequias de ' + d.difunto, sub: d.forma === 'palabra' ? 'Exequias sin Misa' : 'Misa Exequial', iso: d.iso || '', pages: [], sections, readings, outline: d.forma === 'palabra' ? EXQ_PALABRA : EXQ_MISA };
+}
+async function saveExqList(cels) {
+  const l = exqLibro(); if (!l) return;
+  const nl = Object.assign({}, l, { cels }); delete nl.id;
+  if (S.db) await S.db.doc('libros/exequias').set(nl);
+  else { l.cels = cels; rebuildIndex(); }
+}
+function exqDialog(edit) {
+  const l = exqLibro();
+  if (!l || !l.tpl) {
+    const m0 = modal('Nueva Misa de exequias');
+    m0.mb.innerHTML = '<div class="cpbox"><p style="margin:0 0 10px">Primero hay que subir una sola vez el PDF <b>Música para Exequias Cristianas</b>. Después de leerlo, la app te pide los datos del funeral.</p><label class="btn gold" style="display:inline-flex">Elegir PDF de Exequias<input type="file" class="vh" accept="application/pdf" id="exPdf"></label><p class="msg" id="exPm" aria-live="polite"></p></div>';
+    m0.mb.querySelector('#exPdf').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      m0.mb.querySelector('#exPm').textContent = 'Leyendo el PDF…';
+      await importExq(f);
+      const l2 = exqLibro();
+      if (l2 && l2.tpl) { m0.m.remove(); exqDialog(false); }
+      else m0.mb.querySelector('#exPm').textContent = S.exqUp || 'No se pudo leer ese PDF.';
+    };
+    return;
+  }
+  const c = edit ? S.cur : null;
+  const md = modal(edit ? 'Datos del funeral' : 'Nueva Misa de exequias');
+  md.mb.innerHTML = '<form class="cpbox" id="exF"><label class="f">Nombre del difunto<input id="exN" required autocomplete="off" value="' + esc(c ? c.difunto || '' : '') + '" placeholder="Ej.: María Pérez"></label>' +
+    '<div class="meta"><label class="f">Fecha<input id="exD" type="date" value="' + esc(c ? c.iso || '' : todayISO()) + '"></label><label class="f">Hora<input id="exH" autocomplete="off" value="' + esc(c ? S.sel.hora || '' : '') + '" placeholder="10:00 a. m."></label></div>' +
+    '<label class="f">Celebración<select id="exT"><option value="misa"' + (c && c.forma === 'palabra' ? '' : ' selected') + '>Misa exequial</option><option value="palabra"' + (c && c.forma === 'palabra' ? ' selected' : '') + '>Exequias sin Misa (Liturgia de la Palabra)</option></select></label>' +
+    '<div class="row3"><button class="btn gold" type="submit">' + (edit ? 'Guardar' : 'Crear') + '</button><button class="btn" type="button" id="exNo">Cancelar</button></div>' +
+    (edit ? '<p style="margin:16px 0 0"><button class="btn del" type="button" id="exDel">Eliminar este funeral</button></p>' : '') + '<p class="msg" id="exMsg2" aria-live="polite"></p></form>';
+  md.mb.querySelector('#exNo').onclick = () => md.m.remove();
+  const dl = md.mb.querySelector('#exDel'); if (dl) dl.onclick = () => { md.m.remove(); delSel(S.cur.id); };
+  md.mb.querySelector('#exF').onsubmit = async e => {
+    e.preventDefault();
+    const d = { difunto: md.mb.querySelector('#exN').value.trim(), iso: md.mb.querySelector('#exD').value, forma: md.mb.querySelector('#exT').value };
+    const hora = md.mb.querySelector('#exH').value.trim();
+    if (!d.difunto) return;
+    md.mb.querySelector('#exMsg2').textContent = 'Guardando…';
+    try {
+      let id, doc;
+      if (edit) {
+        id = c.id;
+        doc = Object.assign({}, c, { difunto: d.difunto, iso: d.iso, title: 'Exequias de ' + d.difunto });
+        if (d.forma !== c.forma) { const f = exqCel(l.tpl, d); doc.forma = d.forma; doc.sub = f.sub; doc.outline = f.outline; }
+        delete doc.id;
+      } else { id = 'exq-' + Date.now().toString(36); doc = exqCel(l.tpl, d); }
+      S.celCache[id] = Object.assign({ id }, JSON.parse(JSON.stringify(doc)));
+      if (S.db) await S.db.doc('cel/' + id).set(doc);
+      const cels = (l.cels || []).filter(x => x.id !== id).concat([{ id, title: doc.title, sub: doc.sub, iso: doc.iso }]);
+      await saveExqList(cels);
+      md.m.remove();
+      S.tab = 'misa';
+      if (edit) {
+        const nc = S.celCache[id];
+        if (S.cur.outline !== nc.outline && d.forma !== c.forma) {
+          const om = rowsMap(S.rows), nr = buildRows(nc), nm = rowsMap(nr), rr = {};
+          Object.keys(nm).forEach(k => { if (om[k] && S.sel.rows[om[k].key]) rr[nm[k].key] = S.sel.rows[om[k].key]; });
+          S.sel.rows = rr; S.rows = nr;
+        }
+        S.cur = nc; computeDays(); S.sel.hora = hora; changed();
+      } else {
+        await openCel(id);
+        if (hora) { S.sel.hora = hora; changed(); }
+      }
+      toast(edit ? 'Datos guardados' : 'Funeral creado. Escoge los cantos y toca Guardar en Mis Misas.');
+    } catch (x) { md.mb.querySelector('#exMsg2').textContent = 'No se pudo guardar: ' + ((x && x.message) || x); }
+  };
+}
+async function delExqCel(id) {
+  const l = exqLibro(); if (!l) return;
+  await saveExqList((l.cels || []).filter(x => x.id !== id));
+  delete S.celCache[id];
+  if (S.db) { try { await S.db.doc('cel/' + id).delete(); } catch (e) {} }
+  if (S.cur && S.cur.id === id) { closeSel(); S.cur = null; S.rows = []; }
 }
 function pickDefaultFrom(idx) { const t = todayISO(); return (idx.find(x => x.iso && x.iso >= t) || idx[0]).id; }
 
@@ -1725,8 +1895,9 @@ function plainText() {
 function rowMapKey(r, nth) { const base = r.slot ? 'slot:' + r.slot : norm(r.label).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim(); nth[base] = (nth[base] || 0) + 1; return base + '#' + nth[base]; }
 function rowsMap(rows) { const nth = {}, m = {}; rows.forEach(r => { if (r.head || r.kind === 'note') return; m[rowMapKey(r, nth)] = r; }); return m; }
 function isDayRow(r) { return /^(salmo responsorial|aclamacion antes|secuencia)/.test(norm(r.label)); }
-function copyCat(r, mode) {
-  if (isDayRow(r)) return false;
+function copyCat(r, mode, exq) {
+  if (r.lec) return mode === 'esquema';
+  if (isDayRow(r) && !(exq && /^salmo/.test(norm(r.label)))) return false;
   if (mode === 'misa') return !!r.slot;
   if (mode === 'musica') return r.kind === 'song' || !!r.slot;
   return true; // esquema completo
@@ -1786,7 +1957,7 @@ async function doCopy(id, mode, src) {
   t.rows = Object.assign({}, t.rows || {});
   let n = 0;
   Object.keys(dstMap).forEach(k => {
-    const dr = dstMap[k]; if (!copyCat(dr, mode)) return;
+    const dr = dstMap[k]; if (!copyCat(dr, mode, tc.tipo === 'exq' && src.cel.tipo === 'exq')) return;
     const sr = srcMap[k];
     const v = sr ? src.sel.rows[sr.key] : undefined;
     if (Array.isArray(v)) { t.rows[dr.key] = JSON.parse(JSON.stringify(v.filter(ch => !ch.day))); if (t.rows[dr.key].length) n++; }
@@ -1935,6 +2106,7 @@ async function start() {
 start();
 }
 </script>
+
 
 <script>
 if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
