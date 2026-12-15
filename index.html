@@ -594,9 +594,12 @@ if (typeof module !== 'undefined') module.exports = LyC;
 
 var RyA = (function () {
   function parse(pages) {
-    var out = {};
+    var out = {}, lastTitle = '';
     pages.forEach(function (pg, idx) {
       var its = pg.items.filter(function (i) { return i.s && i.s.trim(); });
+      var big = its.filter(function (i) { return i.h >= 19 && i.y < 80 && !/Inicio|Índices/.test(i.s); }).sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+      var title = big.length ? big.reduce(function (acc, i, k) { var pv = big[k - 1]; return acc + (pv && Math.abs(pv.y - i.y) < 3 && i.x - (pv.x + (pv.w || 0)) < 1.5 ? '' : ' ') + i.s.trim(); }, '').replace(/,?\s*cont\..*$/i, '').replace(/\s*\S*º de \S+$/, '').replace(/\s+/g, ' ').trim().replace(/^([ivxl]+)(?=[IVXL]* )/i, function (m) { return m.toUpperCase(); }).replace(/^([ivxlIVXL]+)( Domingo)/, function (m, a, b) { return a.toUpperCase() + b; }).replace(/^./, function (c) { return c.toUpperCase(); }) : lastTitle;
+      lastTitle = title;
       its.forEach(function (lab) {
         var t = lab.s.trim(), type = null;
         if (/^Salmo Responsorial/.test(t)) type = 'salmo';
@@ -614,7 +617,7 @@ var RyA = (function () {
         cite = cite.replace(/\s*Arr\. de.*$/, '').replace(/\s+/g, ' ').replace(/\s*([–-])\s*/g, '$1').replace(/^[:\s]+/, '').trim();
         var comp = its.filter(function (i) { return i.x >= 385 && i.y > lab.y - 17 && i.y < lab.y + 16 && i.h >= 10 && i.h < 13; }).sort(function (a, b) { return a.y - b.y || a.x - b.x; }).map(function (i) { return i.s.trim(); });
         var alt = its.some(function (i) { return /^O bien/.test(i.s.trim()) && i.y < lab.y && i.y > lab.y - 35 && i.x < 120; });
-        (out[idx + 1] = out[idx + 1] || []).push({ type: type, label: label.replace(/:$/, ''), cite: cite, comp: comp.join(' · '), alt: alt });
+        (out[idx + 1] = out[idx + 1] || []).push({ type: type, label: label.replace(/:$/, ''), cite: cite, comp: comp.join(' · '), alt: alt, title: title });
       });
     });
     return out;
@@ -868,15 +871,16 @@ function shortLabel(r) {
   if (/^Salmo Responsorial/i.test(s)) s = 'Salmo';
   return s.length > 14 ? s.split(' ')[0] : s;
 }
-function sortSongs(arr) { return arr.map((s, i) => ({ s, i })).sort((a, b) => (!!b.s.r.FC4 - !!a.s.r.FC4) || a.i - b.i).map(x => x.s); }
+function songRank(s) { return s.r && s.r.FC4 ? 0 : s.r && s.r.FC3 ? 1 : 2; }
+function sortSongs(arr) { return arr.map((s, i) => ({ s, i })).sort((a, b) => (songRank(a.s) - songRank(b.s)) || a.i - b.i).map(x => x.s); }
 function otherRefs(s) {
-  const p = Object.entries(s.r || {}).filter(([k]) => k !== 'FC4').map(([k, v]) => k + ' ' + v);
+  const p = Object.entries(s.r || {}).filter(([k]) => k !== 'FC4' && !(k === 'FC3' && !(s.r || {}).FC4)).map(([k, v]) => k + ' ' + v);
   if (s.oct && s.oct.length) p.push('Partitura ' + s.oct[0]);
   return p.join(' · ');
 }
 function songKey(s) { return norm(s.t + '|' + (s.a || '')); }
-function toChoice(s) { if (s.lec) return { t: s.t, a: s.txt || '', n: '', o: '', rya: '', lec: 1 }; return { t: s.t, a: s.a || '', n: s.r && s.r.FC4 ? s.r.FC4 : '', o: otherRefs(s), rya: s.r && s.r.RyA ? s.r.RyA : '' }; }
-function choiceNum(ch) { return ch.n ? 'FC4 ' + ch.n : ch.rya ? 'RyA p. ' + ch.rya : ''; }
+function toChoice(s) { if (s.lec) return { t: s.t, a: s.txt || '', n: '', o: '', rya: '', lec: 1 }; return { t: s.t, a: s.a || '', n: s.r && s.r.FC4 ? s.r.FC4 : '', f3: s.r && !s.r.FC4 && s.r.FC3 ? s.r.FC3 : '', o: otherRefs(s), rya: s.r && s.r.RyA ? s.r.RyA : '' }; }
+function choiceNum(ch) { return ch.n ? 'FC4 ' + ch.n : ch.f3 ? 'FC3 ' + ch.f3 : ch.rya ? 'RyA p. ' + ch.rya : ''; }
 function ryaFor(sec) {
   if (!sec || !S.cur) return '';
   if (sec.rya) return sec.rya;
@@ -981,7 +985,7 @@ function histHTML() {
     const pend = s.savedAt && (s.at || 0) > s.savedAt;
     h += '<div class="hcard' + (x.iso && x.iso < t ? ' past' : '') + (S.cur && S.cur.id === x.id ? ' cur' : '') + '" style="--c:' + se.color + '"><div class="hdate">' + (d ? '<b>' + d.getDate() + '</b><span>' + DIAS[d.getDay()] + '</span><span class="hm">' + MESES[d.getMonth()].slice(0, 3) + '</span>' : ico('star')) + '</div><div class="hbody"><b>' + esc(titleCase(x.title)) + '</b><small>' + esc((x.sub && /misa|vigilia/i.test(x.sub) ? titleCase(x.sub.split('~')[0].trim()) + ' · ' : '') + se.name + (cicloOf(x) ? ' · Año ' + cicloOf(x) : '')) + '</small>' +
       '<div class="hsum">' + [nrows ? nrows + (nrows === 1 ? ' canto escogido' : ' cantos escogidos') : '', misa ? esc(misa) : '', s.hora ? esc(s.hora) : ''].filter(Boolean).join(' · ') + '</div>' +
-      (chosen.length ? '<div class="hsongs">' + chosen.slice(0, 4).map(ch => '<span>' + esc(ch.t) + (ch.n ? ' <i>' + esc(ch.n) + '</i>' : '') + '</span>').join('') + (chosen.length > 4 ? '<span class="more">+' + (chosen.length - 4) + '</span>' : '') + '</div>' : '') +
+      (chosen.length ? '<div class="hsongs">' + chosen.slice(0, 4).map(ch => '<span>' + esc(ch.t) + (ch.n ? ' <i>' + esc(ch.n) + '</i>' : ch.f3 ? ' <i>FC3 ' + esc(ch.f3) + '</i>' : '') + '</span>').join('') + (chosen.length > 4 ? '<span class="more">+' + (chosen.length - 4) + '</span>' : '') + '</div>' : '') +
       '<div class="hsaved">Guardada ' + esc(fmtSaved(savedTime(s))) + (pend ? ' · <b>cambios sin guardar</b>' : '') + '</div>' +
       '<div class="hact"><button class="btn sm" data-hopen="' + esc(x.id) + '">Abrir</button><button class="btn sm" data-hsc="' + esc(x.id) + '">Partituras</button><button class="btn sm gold" data-hpdf="' + esc(x.id) + '">PDF</button>' +
       (S.canEdit ? '<button class="btn sm" data-hcopy="' + esc(x.id) + '">Copiar…</button><button class="btn sm del" data-hdel="' + esc(x.id) + '" aria-label="Eliminar la selección de ' + esc(titleCase(x.title)) + '">Eliminar</button>' : '') + '</div></div></div>';
@@ -1027,12 +1031,12 @@ function cantosHTML() {
 function cantosRes() {
   const q = norm(S.q || '').trim();
   let list = S.songIdx;
-  if (q) list = list.filter(x => norm(x.t + ' ' + x.a).includes(q) || (x.r.FC4 && x.r.FC4 === q.replace(/^fc4\s*/, '')));
+  if (q) list = list.filter(x => norm(x.t + ' ' + x.a).includes(q) || (x.r.FC4 && x.r.FC4 === q.replace(/^fc4\s*/, '')) || (x.r.FC3 && /^fc3/.test(q) && x.r.FC3 === q.replace(/^fc3\s*/, '')));
   const total = list.length; list = list.slice(0, 60);
   if (!total) return '<p class="msg">No encontré cantos con “' + esc(S.q) + '”.</p>';
   return '<p class="msg">' + (q ? total + ' cantos' : 'Los cantos más sugeridos del año · ' + total + ' en total') + '</p>' + list.map(x => {
     const uses = x.uses.slice(0, 3).map(u => '<button class="use" data-goto="' + esc(u.id) + '">' + esc((u.iso ? +u.iso.slice(8) + ' ' + MESES[+u.iso.slice(5, 7) - 1].slice(0, 3) + ' · ' : '') + titleCase(u.title)) + ' <i>' + esc(u.sec) + '</i></button>').join('');
-    return '<div class="song"><div class="sl"><b>' + esc(x.t) + '</b>' + (x.a ? '<small>' + esc(x.a) + '</small>' : '') + '<div class="uses"><span>Sugerido ' + x.uses.length + (x.uses.length === 1 ? ' vez' : ' veces') + '</span>' + uses + '</div></div><div class="sr">' + (x.r.FC4 ? '<b class="big">FC4 ' + esc(x.r.FC4) + '</b><button class="lnk sc" data-fc="' + esc(x.r.FC4) + '">Ver partitura</button>' : '<small>' + esc(otherRefs(x) || 'no está en FC4') + '</small>') + '</div></div>';
+    return '<div class="song"><div class="sl"><b>' + esc(x.t) + '</b>' + (x.a ? '<small>' + esc(x.a) + '</small>' : '') + '<div class="uses"><span>Sugerido ' + x.uses.length + (x.uses.length === 1 ? ' vez' : ' veces') + '</span>' + uses + '</div></div><div class="sr">' + (x.r.FC4 ? '<b class="big">FC4 ' + esc(x.r.FC4) + '</b><button class="lnk sc" data-fc="' + esc(x.r.FC4) + '">Ver partitura</button>' : x.r.FC3 ? '<b class="big">FC3 ' + esc(x.r.FC3) + '</b><button class="lnk sc" data-fc="' + esc(x.r.FC3) + '" data-ed="3">Ver partitura</button>' : '<small>' + esc(otherRefs(x) || 'no está en FC4') + '</small>') + '</div></div>';
   }).join('');
 }
 async function buildSongIndex() {
@@ -1131,7 +1135,7 @@ function boardHTML() {
   return '<div class="board" style="--n:' + n + ';--n2:' + (n <= 5 ? n : 3) + '" aria-label="Tablero de cantos">' + show.map(r => {
     const ch = eff(r)[0];
     let v = '—', small = false;
-    if (ch) { v = ch.n || (ch.rya ? 'RyA ' + ch.rya : '✓'); small = !ch.n; }
+    if (ch) { v = ch.n || (ch.f3 ? 'FC3 ' + ch.f3 : ch.rya ? 'RyA ' + ch.rya : '✓'); small = !ch.n; }
     return '<div class="slot' + (ch ? '' : ' empty') + '"><b class="' + (small ? 'small' : '') + '">' + esc(v) + '</b><span>' + esc(shortLabel(r)) + '</span></div>';
   }).join('') + '</div>';
 }
@@ -1178,7 +1182,7 @@ function optHTML(r, ch, extra) {
   const num = choiceNum(ch);
   return '<label class="op' + (on ? ' on' : '') + (ch.day ? ' day' : '') + (ed ? '' : ' dis') + '"><input type="checkbox" class="rnd' + (isSingle(r) ? ' one' : '') + '" data-k="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '"' + (on ? ' checked' : '') + (ed ? '' : ' disabled') + '>' +
     '<span class="ot">' + (ch.day ? '<span class="tag">' + (/^Aclamaci/.test(ch.t) ? 'Aclamación del día' : 'Salmo del día') + ' · Responde y Aclama</span>' : '') + '<span class="t">' + esc(ch.t) + '</span>' + (ch.a ? ' <span class="a">' + esc(ch.a) + '</span>' : '') + (extra ? ' <span class="a">· ' + esc(extra) + '</span>' : '') + (ch.o ? '<span class="o">' + esc(ch.o) + '</span>' : '') + '</span>' +
-    (ch.lec ? '<span class="fc no"></span>' : '<span class="fc' + (ch.n ? '' : ' no') + '">' + (num ? esc(num) : ch.c ? (ch.file ? 'partitura propia' : 'propio') : 'no está en FC4') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n) + '">Ver partitura</button>' : '') + '</span>') +
+    (ch.lec ? '<span class="fc no"></span>' : '<span class="fc' + (ch.n || ch.f3 ? '' : ' no') + '">' + (num ? esc(num) : ch.c ? (ch.file ? 'partitura propia' : 'propio') : 'no está en FC4') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : ch.f3 ? '<button class="lnk sc" data-fc="' + esc(ch.f3) + '" data-ed="3">Ver partitura</button>' : ch.rya && !ch.day ? '<button class="lnk sc" data-ryav="' + esc(ch.rya) + '">Ver partitura</button>' : '') + '</span>') +
     (ch.c && ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</label>';
 }
 function rowHTML(r) {
@@ -1189,7 +1193,7 @@ function rowHTML(r) {
   const chosen = eff(r);
   let v = '';
   if ((r.kind === 'song' && (sec || r.day)) || (r.slot && r.all && r.all.length)) {
-    const opts = [];
+    const opts = [], extraKnown = [];
     if (r.slot) {
       if (r.opts && r.opts.length) r.opts.forEach(o => opts.push(optHTML(r, o)));
       else opts.push('<div class="nt">' + (misaSel() ? 'La ' + esc(misaName()) + ' no trae esta parte. Escoge de otra misa:' : 'Escoge la misa cantada arriba, o elige aquí de cualquier misa:') + '</div>');
@@ -1199,11 +1203,20 @@ function rowHTML(r) {
     else if (r.day) opts.push(optHTML(r, r.day));
     if (sec) {
       sec.notes.forEach(nt => opts.push('<div class="nt">' + esc(nt) + '</div>'));
+      if (c.tipo === 'exq' && ed && (r.lec === 'aclamacion' || /^salmo responsorial/.test(norm(r.label)))) {
+        const rx = exqRya(r.lec ? 'aclamacion' : 'salmo', c);
+        if (!rx) opts.push('<div class="nt">Abre Responde y Aclama en Biblioteca para ver aquí sus ' + (r.lec ? 'aclamaciones' : 'salmos') + ' para funerales.</div>');
+        else {
+          if (rx.prim.length) { opts.push('<div class="grp">Responde y Aclama ' + esc(rx.year) + ' · para funerales</div>'); rx.prim.forEach(o => { extraKnown.push(o); opts.push(optHTML(r, o)); }); }
+          if (rx.other.length) { opts.push('<div class="grp">Responde y Aclama ' + esc(rx.year) + ' · ' + (r.lec ? 'mismo versículo en otras Misas' : 'el mismo salmo en otros domingos (la respuesta puede ser otra)') + '</div>'); rx.other.forEach(o => { extraKnown.push(o); opts.push(optHTML(r, o)); }); }
+          opts.push('<div class="grp">' + (r.lec ? 'Versículos del Ritual de Exequias' : 'Música para Exequias Cristianas') + '</div>');
+        }
+      }
       const ryaS = ryaFor(sec);
       if (ryaS && !r.day) { const pg = ryaPages(ryaS); opts.push(optHTML(r, { t: 'Responde y Aclama, p. ' + ryaS.replace(/^p\.\s*/, '').replace(/\s*\(.*$/, ''), a: (ryaS.match(/\(([^)]*)\)/) || [])[1] || '', n: '', o: '', rya: pg ? String(pg[0]) : '' })); }
       sortSongs(sec.songs).forEach(s => opts.push(optHTML(r, toChoice(s))));
     }
-    const known = new Set([r.day].concat(r.opts || [], r.slot && r.all ? r.all.flatMap(x => x[1]) : [], sec ? sec.songs.map(toChoice) : []).filter(Boolean).map(songKey));
+    const known = new Set([r.day].concat(extraKnown, r.opts || [], r.slot && r.all ? r.all.flatMap(x => x[1]) : [], sec ? sec.songs.map(toChoice) : []).filter(Boolean).map(songKey));
     chosen.filter(ch => !known.has(songKey(ch))).forEach(ch => opts.push(optHTML(r, ch)));
     if (S.more === r.key) c.sections.forEach((s, i) => { if (i === r.sec || !s.songs.length || s.lec) return; opts.push('<div class="grp">' + esc(titleCase(s.name)) + '</div>'); sortSongs(s.songs).forEach(x => opts.push(optHTML(r, toChoice(x)))); });
     if (ed) {
@@ -1218,7 +1231,7 @@ function rowHTML(r) {
     }
   } else {
     if (r.cite) v += '<div class="cite">' + esc(r.cite) + '</div>';
-    v += chosen.map(ch => '<div class="chip"><span class="t">' + esc(ch.t) + '</span>' + (choiceNum(ch) ? '<span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n) + '">Ver partitura</button>' : '') + (ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</div>').join('');
+    v += chosen.map(ch => '<div class="chip"><span class="t">' + esc(ch.t) + '</span>' + (choiceNum(ch) ? '<span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : '') + (ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</div>').join('');
     if (!chosen.length && r.kind === 'ord' && misaName().trim()) v += '<div class="ph">' + esc(misaName().trim()) + '</div>';
     if (!ed && !chosen.length && !(r.kind === 'ord' && S.sel.misa) && !r.cite) v += '<div class="ph">—</div>';
   }
@@ -1278,6 +1291,8 @@ function setup() {
     '<label class="drop"><input type="file" id="fRya2" accept="application/pdf"><b>' + (S.ryaLocal ? 'Cargado: ' + S.rya.numPages + ' páginas, salmos del día listos · cambiar' : S.rya ? 'Leyendo los salmos de cada domingo…' : 'Elegir PDF de Responde y Aclama') + '</b></label></div>';
   h += '<div class="card"><h3>Flor y Canto, 4ª edición</h3><p>Abre el PDF de Flor y Canto para ver la partitura de cada canto con su número FC4. Igual que Responde y Aclama, se guarda solo en este dispositivo y no se comparte.</p>' +
     '<label class="drop"><input type="file" id="fFc2" accept="application/pdf"><b>' + (S.fc ? 'Cargado: ' + Object.keys(S.fc.map).length + ' cantos encontrados · cambiar' : S.fcLoading ? 'Leyendo el índice de cantos…' : 'Elegir PDF de Flor y Canto') + '</b></label></div>';
+  h += '<div class="card"><h3>Flor y Canto, 3ª edición</h3><p>Abre el PDF de Flor y Canto 3 para ver la partitura de los cantos que no están en FC4. También se guarda solo en este dispositivo.</p>' +
+    '<label class="drop"><input type="file" id="fFc3" accept="application/pdf"><b>' + (S.fc3 ? 'Cargado: ' + Object.keys(S.fc3.map).length + ' cantos encontrados · cambiar' : S.fc3Loading ? 'Leyendo el índice de cantos…' : 'Elegir PDF de Flor y Canto 3') + '</b></label>' + (S.fc3Err ? '<p class="msg">' + esc(S.fc3Err) + '</p>' : '') + '</div>';
   if (window.selmusLocal) h += '<div class="card"><h3>Respaldo</h3><p>Tus selecciones se guardan solo en este dispositivo. Para pasarlas a otro teléfono o tableta, descarga un respaldo aquí y ábrelo allá con “Importar respaldo”.</p><div class="acts"><button class="btn" id="bExp">Descargar respaldo</button><label class="btn">Importar respaldo<input type="file" id="fImp" accept="application/json,.json" class="vh"></label></div></div>';
   if (S.index.length) h += '<p><button class="btn" id="bBack">Volver a la Misa</button></p>';
   return h + '</section>';
@@ -1329,14 +1344,16 @@ function wire() {
   const bo = $('#bOut'); if (bo && A) bo.onclick = () => A.signOut();
   const bu = $('#bUp'); if (bu && A) bu.onclick = async () => { try { const c = await A.localCount(); amSet('Subiendo ' + c + '…'); const n = await A.uploadLocal((i, t) => amSet('Subiendo ' + i + ' de ' + t + '…')); amSet(n ? 'Listo: se subieron ' + n + ' registros. Ya aparecen en tus otros dispositivos.' : 'Este dispositivo no tenía nada guardado para subir.'); } catch (x) { amSet(authMsg(x && (x.code || x.message))); } };
   const ff = $('#fFc2'); if (ff) ff.onchange = () => ff.files[0] && loadFc(ff.files[0], true);
-  document.querySelectorAll('[data-fc]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); showFc(+b.dataset.fc); });
+  const ff3 = $('#fFc3'); if (ff3) ff3.onchange = () => ff3.files[0] && loadFc(ff3.files[0], true, '3');
+  document.querySelectorAll('[data-fc]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); showFc(+b.dataset.fc, b.dataset.ed || '4'); });
   document.querySelectorAll('input.rnd').forEach(cb => cb.onchange = () => toggleSong(cb.dataset.k, JSON.parse(cb.dataset.song), cb.checked));
   document.querySelectorAll('[data-rmc]').forEach(b => b.onclick = e => { e.preventDefault(); toggleSong(b.dataset.rmc, JSON.parse(b.dataset.song), false); });
   document.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { S.more = S.more === b.dataset.more ? null : b.dataset.more; keepScroll(render); });
   document.querySelectorAll('form[data-add]').forEach(f => f.onsubmit = e => {
     e.preventDefault(); const inp = f.querySelector('input'); const t = inp.value.trim(); if (!t) return;
-    const m = t.match(/^(.*?)[\s,–-]*(?:FC4\s*)?#?(\d{1,4})$/i);
-    const ch = m && m[1].trim() ? { t: m[1].trim(), a: '', n: m[2], o: '', rya: '', c: 1 } : { t, a: '', n: '', o: '', rya: '', c: 1 };
+    const m = t.match(/^(.*?)[\s,–-]*(FC[34]\s*)?#?(\d{1,4})$/i);
+    const is3 = m && /3/.test(m[2] || '');
+    const ch = m && m[1].trim() ? { t: m[1].trim(), a: '', n: is3 ? '' : m[3], f3: is3 ? m[3] : '', o: '', rya: '', c: 1 } : { t, a: '', n: '', o: '', rya: '', c: 1 };
     const key = f.dataset.add; const r = S.rows.find(x => x.key === key);
     S.sel.rows[key] = (r && isSingle(r) ? [] : eff(r || { key })).concat([ch]); changed();
     const nf = document.querySelector('form[data-add="' + key + '"] input'); if (nf) nf.focus({ preventScroll: true });
@@ -1374,11 +1391,11 @@ function wire() {
   });
   document.querySelectorAll('[data-ytx]').forEach(b => b.onclick = () => { const y = Object.assign({}, S.sel.yt); delete y[b.dataset.ytx]; S.sel.yt = y; changed(); });
   const ba = $('#bAllSc'); if (ba) ba.onclick = showAllScores;
-  document.querySelectorAll('[data-ryav]').forEach(b => b.onclick = e => { e.preventDefault(); const p = +b.dataset.ryav; const sec = S.rows.find(x => x.day && String(x.day.rya) === b.dataset.ryav); showRya(p, p + 1); });
+  document.querySelectorAll('[data-ryav]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const p = +b.dataset.ryav; const sec = S.rows.find(x => x.day && String(x.day.rya) === b.dataset.ryav); showRya(p, p + 1); });
 }
 function wireRes() {
   document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { S.tab = 'misa'; openCel(b.dataset.goto); scrollTo(0, 0); });
-  document.querySelectorAll('#qres [data-fc]').forEach(b => b.onclick = e => { e.preventDefault(); showFc(+b.dataset.fc); });
+  document.querySelectorAll('#qres [data-fc]').forEach(b => b.onclick = e => { e.preventDefault(); showFc(+b.dataset.fc, b.dataset.ed || '4'); });
 }
 function keepScroll(fn) { const y = scrollY; fn(); scrollTo(0, y); }
 function toggleSong(key, ch, on) {
@@ -1508,6 +1525,35 @@ async function importLyC(file) {
   }
 }
 /* ---------- Exequias cristianas ---------- */
+function ryaAny() {
+  if (S.ryaLocal && S.ryaLocal.pages) return S.ryaLocal;
+  const ys = Object.keys(S.ryaDb || {}).filter(y => S.ryaDb[y]).sort();
+  return ys.length ? { year: ys[ys.length - 1], pages: S.ryaDb[ys[ys.length - 1]] } : null;
+}
+const FUNERAL_RX = /difunto|funeral|exequia/i;
+function citeKey(c) { const m = String(c || '').replace(/^V[ée]ase\s+/i, '').match(/^((?:\d\s)?[A-Za-zÁÉÍÓÚáéíóúñ]+)\s+(\d+),\s*(\d+)/); return m ? norm(m[1]) + '|' + m[2] + '|' + m[3] : ''; }
+function psNums(c) { const m = String(c || '').match(/^Salmos?\s+([\d\s()y/]+?)(?:,|$)/); if (!m) return []; return (m[1].replace(/\(\d+\)/g, '').match(/\d+/g) || []).map(Number); }
+function exqRya(kind, c) {
+  const R = ryaAny(); if (!R) return null;
+  const all = []; Object.keys(R.pages || {}).forEach(pg => (R.pages[pg] || []).forEach(e => { if (e.type === kind) all.push(Object.assign({ page: pg }, e)); }));
+  const mk = (e, t) => ({ t, a: (e.comp || '').split(' · ')[0], n: '', o: e.cite.split('/')[0].trim() + (e.title ? ' · ' + titleCase(e.title) : ''), rya: String(e.page), ryy: R.year || '' });
+  const prim = [], other = [];
+  if (kind === 'salmo') {
+    const resp = {}; (c.readings || []).forEach(r => ((String(r.cite).match(/\d+(?=\s*\(\d+\))/g) || psNums(r.cite)).map(Number)).forEach(n => { if (!resp[n]) resp[n] = (r.text || '').split(/\s+O bien:/)[0].trim(); }));
+    all.forEach(e => { const ns = psNums(e.cite); const n = ns[0]; if (!n) return;
+      if (FUNERAL_RX.test(e.title || '')) prim.push(mk(e, 'Salmo ' + n + (resp[n] ? ': ' + resp[n] : '')));
+      else if (ns.some(x => resp[x])) other.push(mk(e, 'Salmo ' + n));
+    });
+  } else {
+    const sec = (c.sections || []).find(s => s.lec === 'aclamacion');
+    const keys = new Set(((sec && sec.songs) || []).map(x => citeKey(x.t)).filter(Boolean));
+    all.forEach(e => { const t = 'Aclamación cantada (' + e.cite.split('/')[0].trim() + ')';
+      if (FUNERAL_RX.test(e.title || '')) prim.push(mk(e, t));
+      else if (keys.has(citeKey(e.cite))) other.push(mk(e, t));
+    });
+  }
+  return { year: R.year || '', prim, other };
+}
 function exqLibro() { return S.libros.find(l => l.id === 'exequias') || null; }
 async function importExq(file) {
   if (!S.canEdit) return;
@@ -1634,21 +1680,24 @@ async function loadRya(file, persist) {
     const raw = RyA.parse(pages); const idx = {};
     Object.keys(raw).forEach(k => { idx[+k - S.ryaOff] = raw[k]; });
     S.ryaLocal = { year, pages: idx };
-    if (persist && S.db && S.canEdit && year) { try { await S.db.doc('rya/' + year).set({ pages: idx, at: Date.now() }); } catch (e) {} }
+    const hadTitles = S.ryaDb && S.ryaDb[year] && Object.values(S.ryaDb[year]).some(a => (a || []).some(e => e.title));
+    if ((persist || !hadTitles) && S.db && S.canEdit && year) { try { await S.db.doc('rya/' + year).set({ pages: idx, at: Date.now() }); } catch (e) {} }
     if (persist) toast('Responde y Aclama listo: salmos del día extraídos');
     if (S.cur) computeDays();
     keepScroll(render);
   } catch (e) { console.error('RYAERR', e && e.message, e && e.stack); toast('No se pudo abrir Responde y Aclama'); }
 }
-async function loadFc(file, persist) {
-  S.fcErr = ''; S.fcLoading = true; if (persist) keepScroll(render);
+const fcK = ed => ed === '3' ? 'fc3' : 'fc';
+async function loadFc(file, persist, ed) {
+  ed = ed || '4'; const K = fcK(ed);
+  S[K + 'Err'] = ''; S[K + 'Loading'] = true; if (persist) keepScroll(render);
   try {
     const buf = await file.arrayBuffer();
-    if (persist) { try { await idbPut('fc4', buf.slice(0)); } catch (e) {} }
+    if (persist) { try { await idbPut(ed === '3' ? 'fc3' : 'fc4', buf.slice(0)); } catch (e) {} }
     const lib = await pdfjs();
     const doc = await lib.getDocument({ data: new Uint8Array(buf) }).promise;
     const map = {};
-    for (let p = 1; p <= Math.min(20, doc.numPages); p++) {
+    for (let p = 1; p <= Math.min(60, doc.numPages); p++) {
       const pg = await doc.getPage(p);
       const an = (await pg.getAnnotations()).filter(a => a.subtype === 'Link' && a.dest);
       if (!an.length) continue;
@@ -1664,18 +1713,18 @@ async function loadFc(file, persist) {
       }
     }
     if (Object.keys(map).length < 50) throw new Error('No encontré el índice de números en este PDF');
-    S.fc = { doc, map };
-    if (persist) toast('Flor y Canto listo: ' + Object.keys(map).length + ' cantos');
-  } catch (e) { console.error(e); S.fcErr = (e && e.message) || String(e); toast('No se pudo leer Flor y Canto: ' + S.fcErr); }
-  S.fcLoading = false; keepScroll(render);
+    S[K] = { doc, map };
+    if (persist) toast('Flor y Canto ' + (ed === '3' ? '3' : '4') + ' listo: ' + Object.keys(map).length + ' cantos');
+  } catch (e) { console.error(e); S[K + 'Err'] = (e && e.message) || String(e); toast('No se pudo leer Flor y Canto: ' + S[K + 'Err']); }
+  S[K + 'Loading'] = false; keepScroll(render);
 }
-async function pagesFor(n) {
-  const m = S.fc.map; const a = m[n]; if (!a) return [];
+async function pagesFor(n, ed) {
+  const B = S[fcK(ed || '4')]; const m = B.map; const a = m[n]; if (!a) return [];
   let next = null; for (let k = n + 1; k <= n + 5 && !next; k++) next = m[k] || null;
   const z = next ? Math.max(a, next - 1) : a + 1;
   const out = []; for (let p = a; p <= Math.min(z, a + 7); p++) out.push(p);
   if (next && next > z) {
-    try { const tc = await (await S.fc.doc.getPage(next)).getTextContent(); if (tc.items.some(i => new RegExp('^\\s*' + n + '(\\s|—|$)').test(i.str))) out.push(next); } catch (e) {}
+    try { const tc = await (await B.doc.getPage(next)).getTextContent(); if (tc.items.some(i => new RegExp('^\\s*' + n + '(\\s|—|$)').test(i.str))) out.push(next); } catch (e) {}
   }
   return out;
 }
@@ -1709,7 +1758,7 @@ async function cropFor(doc, num, n) {
     const nav = it.find(i => /^Inicio\b/.test(i.s) && i.y < v.height * 0.1); if (nav) top = nav.y + 7;
     const keys = it.find(i => /^Do\/C$/.test(i.s) && i.y > v.height * 0.85); if (keys) bottom = keys.y - 27;
     if (n != null) {
-      const heads = it.filter(i => /^\d{1,3}$/.test(i.s) && i.h >= 20 && i.x < v.width * 0.3);
+      const heads = it.filter(i => /^\d{1,3}$/.test(i.s) && i.h >= 20 && (i.x < v.width * 0.3 || i.x > v.width * 0.75));
       const mine = heads.find(i => +i.s === n);
       if (mine && mine.y - mine.h - 12 > top + 30) top = mine.y - mine.h - 12;
       const after = heads.filter(i => +i.s !== n && i.y > (mine ? mine.y : top + 40)).sort((a, b) => a.y - b.y)[0];
@@ -1774,20 +1823,21 @@ function viewer(title) {
     done() { if (!slides.length) this.add({ msg: 'No hay partituras para mostrar.' }); upd(); track.focus({ preventScroll: true }); }
   };
 }
-async function fcSlides(n, caption) {
-  const pages = await pagesFor(n);
-  return pages.map((p, i) => ({ doc: S.fc.doc, page: p, n, caption: caption ? caption + (pages.length > 1 ? ' · ' + (i + 1) + '/' + pages.length : '') : '' }));
+async function fcSlides(n, caption, ed) {
+  const pages = await pagesFor(n, ed);
+  return pages.map((p, i) => ({ doc: S[fcK(ed || '4')].doc, page: p, n, caption: caption ? caption + (pages.length > 1 ? ' · ' + (i + 1) + '/' + pages.length : '') : '' }));
 }
 function rySlides(p, caption) {
   const ps = ryaRange(p).map(x => x + S.ryaOff).filter(x => x >= 1 && x <= S.rya.numPages);
   return ps.map((x, i) => ({ doc: S.rya, page: x, n: null, caption: caption ? caption + (ps.length > 1 ? ' · ' + (i + 1) + '/' + ps.length : '') : '' }));
 }
-async function showFc(n) {
-  if (S.fcLoading) await waitFor(() => !S.fcLoading, 120000).catch(() => {});
-  if (!S.fc) { const md = modal('Flor y Canto · ' + n); askBook(md, 'Flor y Canto', async f => { await loadFc(f, true); if (!S.fc) throw new Error(S.fcErr || 'no se encontró el índice'); md.m.remove(); showFc(n); }); return; }
-  const v = viewer('Flor y Canto · ' + n);
-  const sl = await fcSlides(n);
-  if (!sl.length) v.add({ msg: 'No encontré el canto ' + n + ' en tu Flor y Canto.' });
+async function showFc(n, ed) {
+  ed = ed || '4'; const K = fcK(ed); const name = ed === '3' ? 'Flor y Canto 3' : 'Flor y Canto';
+  if (S[K + 'Loading']) await waitFor(() => !S[K + 'Loading'], 120000).catch(() => {});
+  if (!S[K]) { const md = modal(name + ' · ' + n); askBook(md, ed === '3' ? 'Flor y Canto, 3ª edición' : 'Flor y Canto', async f => { await loadFc(f, true, ed); if (!S[K]) throw new Error(S[K + 'Err'] || 'no se encontró el índice'); md.m.remove(); showFc(n, ed); }); return; }
+  const v = viewer(name + ' · ' + n);
+  const sl = await fcSlides(n, '', ed);
+  if (!sl.length) v.add({ msg: 'No encontré el canto ' + n + ' en tu ' + name + '.' });
   sl.forEach(s => v.add(s)); v.done();
 }
 async function showRya(a) {
@@ -1850,13 +1900,14 @@ async function showOwn(f, title) {
 }
 async function showAllScores() {
   const items = [];
-  S.rows.forEach(r => { if (r.head || r.kind === 'note') return; eff(r).forEach(ch => { if (ch.file || ch.n || ch.rya) items.push({ r, ch }); }); });
+  S.rows.forEach(r => { if (r.head || r.kind === 'note') return; eff(r).forEach(ch => { if (ch.file || ch.n || ch.f3 || ch.rya) items.push({ r, ch }); }); });
   const v = viewer('Partituras en orden · ' + celHeading().title);
   for (const { r, ch } of items) {
     if (!v.alive()) return;
     const cap = shortLabel(r) + ' · ' + ch.t + (choiceNum(ch) ? ' · ' + choiceNum(ch) : '');
     if (ch.file) { try { (await ownSlides(ch.file, cap)).forEach(s => v.add(s)); } catch (e) { v.add({ caption: cap, msg: 'No se pudo abrir la partitura propia: ' + ((e && e.message) || e) }); } }
-    else if (ch.n) { if (S.fc) (await fcSlides(+ch.n, cap)).forEach(s => v.add(s)); else v.add({ caption: cap, msg: 'Carga Flor y Canto en “Libros y partituras” para ver esta partitura en este dispositivo.' }); }
+    else if (ch.n) { if (S.fc) (await fcSlides(+ch.n, cap)).forEach(s => v.add(s)); else v.add({ caption: cap, msg: 'Carga Flor y Canto en Biblioteca para ver esta partitura en este dispositivo.' }); }
+    else if (ch.f3) { if (S.fc3) (await fcSlides(+ch.f3, cap, '3')).forEach(s => v.add(s)); else v.add({ caption: cap, msg: 'Carga Flor y Canto 3 en Biblioteca para ver esta partitura en este dispositivo.' }); }
     else if (S.rya) rySlides(+ch.rya, cap).forEach(s => v.add(s));
     else v.add({ caption: cap, msg: 'Carga Responde y Aclama en “Libros y partituras” para ver esta partitura en este dispositivo.' });
   }
@@ -1889,7 +1940,7 @@ function plainText() {
     if (v.length) t += '• ' + r.label + ': ' + v.join('; ') + '\n';
     if (r.day && ytSaved(r)) t += '  ▶ ' + ytSaved(r) + '\n';
   });
-  return t.replace(/\n_[^\n]*_\n(?=\n|$)/g, '\n').trim() + '\n\nFC4 = Flor y Canto, 4ª edición';
+  return t.replace(/\n_[^\n]*_\n(?=\n|$)/g, '\n').trim() + '\n\nFC4 = Flor y Canto, 4ª edición' + (S.rows.some(r => eff(r).some(ch => ch.f3)) ? '\nFC3 = Flor y Canto, 3ª edición' : '');
 }
 /* ---------- copiar la selección a otra Misa ---------- */
 function rowMapKey(r, nth) { const base = r.slot ? 'slot:' + r.slot : norm(r.label).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim(); nth[base] = (nth[base] || 0) + 1; return base + '#' + nth[base]; }
@@ -1983,6 +2034,7 @@ async function copyText() {
 }
 async function exportPDF() {
   if (!S.cur) return;
+  const usesF3 = S.rows.some(r => eff(r).some(ch => ch.f3));
   let bytes;
   try {
     await loadScript(PDFLIB);
@@ -2022,7 +2074,7 @@ async function exportPDF() {
         // fila de canto: nombre del momento, canto y referencia completa alineada a la derecha
         const chs = eff(r);
         const yr = S.cur && S.cur.libro ? S.cur.libro.split('-')[1] : '';
-        const items = chs.length ? chs.map(ch => ({ t: ch.t, a: ch.a || '', ref: ch.n ? 'FC4 ' + ch.n : ch.rya ? 'Responde y Aclama' + (yr ? ' ' + yr : '') + ' · p. ' + ch.rya : '' }))
+        const items = chs.length ? chs.map(ch => ({ t: ch.t, a: ch.a || '', ref: ch.n ? 'FC4 ' + ch.n : ch.f3 ? 'FC3 ' + ch.f3 : ch.rya ? 'Responde y Aclama' + ((ch.ryy || yr) ? ' ' + (ch.ryy || yr) : '') + ' · p. ' + ch.rya : '' }))
           : (r.kind === 'ord' && !misaSel() && misaName().trim() ? [{ t: misaName().trim(), a: '', ref: '' }] : []);
         const LBW = 150, NW = 150, VX = M + LBW, VW = W - M - NW - 10 - VX;
         const lab = wrap(r.label, B, 10.5, LBW - 12);
@@ -2067,7 +2119,7 @@ async function exportPDF() {
       y = y0 - hgt + 4;
     });
     const pages = pdf.getPages();
-    pages.forEach((pg, i) => pg.drawText(safe('FC4 = Flor y Canto, 4ª edición · ' + (i + 1) + '/' + pages.length, F), { x: M, y: 30, size: 8, font: F, color: mute }));
+    pages.forEach((pg, i) => pg.drawText(safe('FC4 = Flor y Canto, 4ª edición' + (usesF3 ? ' · FC3 = Flor y Canto, 3ª edición' : '') + ' · ' + (i + 1) + '/' + pages.length, F), { x: M, y: 30, size: 8, font: F, color: mute }));
     bytes = await pdf.save();
   } catch (e) { console.error(e); toast('No se pudo crear el PDF'); return; }
   const name = 'Esquema ' + h2name() + '.pdf';
@@ -2088,6 +2140,7 @@ async function start() {
   S.canEdit = user ? !!(await user.canEdit().catch(() => false)) : !db;
   try { const buf = await idbGet('rya'); if (buf) loadRya(new Blob([buf]), false); } catch (e) {}
   try { const fb = await idbGet('fc4'); if (fb) loadFc(new Blob([fb]), false); } catch (e) {}
+  try { const f3 = await idbGet('fc3'); if (f3) loadFc(new Blob([f3]), false, '3'); } catch (e) {}
   if (!db) { S.ready = true; render(); return; }
   let first = true;
   const timer = setTimeout(() => { if (first) { S.ready = true; render(); toast('No se pueden leer los datos todavía'); } }, 10000);
