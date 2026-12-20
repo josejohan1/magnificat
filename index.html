@@ -180,6 +180,24 @@ label.f input{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1p
 .vwtool i.hl{border-radius:4px;background:rgba(255,227,48,.85);width:24px;height:14px}
 .vwtool .sep{width:1px;height:28px;background:rgba(255,255,255,.25);flex:0 0 auto}
 .vwhint{font-size:12.5px;opacity:.75;white-space:nowrap;margin-left:4px}
+.vwb.vwhb{align-items:stretch;justify-content:center;padding:0}
+.vwhtml{width:100%;max-width:880px;padding-inline:22px 60px !important;height:100%;overflow-y:auto;background:#fff;color:#1d1b20;padding:22px 22px 90px;box-shadow:0 1px 6px rgba(0,0,0,.18);-webkit-overflow-scrolling:touch}
+.eqh{border-left:6px solid var(--sc);padding:2px 0 2px 14px;margin-bottom:16px}
+.eqh small,.eqs small{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#6b6772;font-weight:700}
+.eqh h2{margin:4px 0 4px;font-size:26px;line-height:1.2}
+.eqh p{margin:0;color:#4a4650;font-size:15px}
+.eqs{background:color-mix(in srgb,var(--sc) 9%,#fff);border:1px solid color-mix(in srgb,var(--sc) 30%,#fff);border-radius:12px;padding:14px 16px;margin:0 0 18px}
+.eqs p{margin:6px 0 0;font-size:19px;line-height:1.5}
+.eql-wrap h4{margin:16px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--sc);border-bottom:2px solid color-mix(in srgb,var(--sc) 35%,#fff);padding-bottom:4px}
+.eqr{display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #ebe8ee;align-items:baseline}
+.eql{flex:0 0 38%;font-size:14.5px;color:#4a4650}
+.eqv{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.eqc{display:flex;gap:10px;justify-content:space-between;align-items:baseline}
+.eqc b{font-size:16px;font-weight:600}
+.eqc i{font-style:normal;font-weight:800;font-size:15px;white-space:nowrap;color:#1d1b20}
+@media (max-width:520px){.eqr{flex-direction:column;gap:2px}.eql{flex:none;font-size:13px}.eqs p{font-size:17px}.eqh h2{font-size:22px}}
+.sal textarea{width:100%;font:inherit;font-size:15.5px;line-height:1.45;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.sal small{font-weight:400;color:var(--mute)}
 .vwm{color:#3b3a40;font-size:16px;padding:24px;text-align:center;max-width:30em}
 .vwa{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:10px;background:rgba(24,22,26,.55);color:#fff;font-size:34px;line-height:1;cursor:pointer}
 .vwa.prev{left:max(6px,env(safe-area-inset-left,0px))}.vwa.next{right:max(6px,env(safe-area-inset-right,0px))}
@@ -1184,9 +1202,11 @@ function body(c) {
   const mid = S.sel.misaId || (S.sel.misa ? 'otra' : '');
   const msel = '<label class="f">Misa cantada<select id="m_misaId"' + (ed ? '' : ' disabled') + '><option value="">Escoger una misa de Flor y Canto…</option>' + MISAS.map(m => '<option value="' + m[0] + '"' + (mid === m[0] ? ' selected' : '') + '>' + esc(m[1]) + '</option>').join('') + '<option value="otra"' + (mid === 'otra' ? ' selected' : '') + '>Otra (escribir)</option></select></label>' +
     (mid === 'otra' ? '<label class="f">Nombre de la misa<input id="m_misa" value="' + esc(S.sel.misa) + '"' + (ed ? '' : ' readonly') + ' autocomplete="off"></label>' : '');
-  const det = (S.sel.hora || S.sel.ministro) ? [S.sel.hora, S.sel.ministro].filter(Boolean).join(' · ') : 'Hora y ministro que preside';
-  const meta = '<div class="meta one">' + msel + '</div><details class="det"' + (S.detOpen ? ' open' : '') + '><summary>' + esc(det) + '</summary><div class="meta">' + [['hora', 'Hora'], ['ministro', 'Ministro que preside']].map(([k, l]) =>
-    '<label class="f">' + l + '<input id="m_' + k + '" value="' + esc(S.sel[k]) + '" ' + (ed ? '' : 'readonly') + ' autocomplete="off"></label>').join('') + '</div></details>';
+  const det = (S.sel.hora || S.sel.ministro) ? [S.sel.hora, S.sel.ministro].filter(Boolean).join(' · ') + ' · saludo inicial' : 'Hora, celebrante y saludo inicial';
+  const meta = '<div class="meta one">' + msel + '</div><details class="det"' + (S.detOpen ? ' open' : '') + '><summary>' + esc(det) + '</summary><div class="meta">' + [['hora', 'Hora'], ['ministro', 'Sacerdote celebrante']].map(([k, l]) =>
+    '<label class="f">' + l + '<input id="m_' + k + '" value="' + esc(S.sel[k]) + '" ' + (ed ? '' : 'readonly') + ' autocomplete="off"' + (k === 'ministro' ? ' placeholder="Ej.: Padre Juan Pérez"' : '') + '></label>').join('') + '</div>' +
+    '<label class="f sal">Saludo inicial <small>' + (S.sel.saludo ? 'escrito por ti' : 'se arma solo con la hora, el celebrante, el tiempo y el canto de entrada') + '</small><textarea id="m_saludo" rows="5"' + (ed ? '' : ' readonly') + '>' + esc(S.sel.saludo || autoSaludo()) + '</textarea></label>' +
+    (ed && S.sel.saludo ? '<button class="lnk" id="bSalAuto">Volver al saludo automático</button>' : '') + '<p class="msg" style="margin:4px 0 0">Sale en la primera página de «Ver partituras en orden».</p></details>';
   const bigRows = S.rows.filter(r => !r.head && ((r.kind === 'song' && (r.sec != null || r.day)) || (r.slot && r.all && r.all.length)));
   const nsel = bigRows.filter(r => eff(r).length).length, nsong = bigRows.length;
   const pct = nsong ? Math.round(nsel / nsong * 100) : 0;
@@ -1435,7 +1455,9 @@ function wire() {
     const rr = Object.assign({}, S.sel.rows); S.rows.forEach(r => { if (r.slot) delete rr[r.key]; }); S.sel.rows = rr;
     computeDays(); changed();
   };
-  ['hora', 'ministro', 'misa'].forEach(k => { const i = $('#m_' + k); if (i) i.oninput = () => { S.sel[k] = i.value; changed(true); }; });
+  ['hora', 'ministro', 'misa'].forEach(k => { const i = $('#m_' + k); if (i) i.oninput = () => { S.sel[k] = i.value; changed(true); const ta = $('#m_saludo'); if (ta && !S.sel.saludo && document.activeElement !== ta) ta.value = autoSaludo(); }; });
+  const sal = $('#m_saludo'); if (sal) sal.oninput = () => { const v = sal.value.trim(); S.sel.saludo = v && v !== autoSaludo().trim() ? sal.value : ''; changed(true); };
+  const bsa = $('#bSalAuto'); if (bsa) bsa.onclick = () => { S.sel.saludo = ''; changed(); };
   const bp = $('#bPdf'); if (bp) bp.onclick = exportPDF;
   const bt = $('#bTxt'); if (bt) bt.onclick = copyText;
   const bsn = $('#bSyncN'); if (bsn) bsn.onclick = () => { S.tab = 'biblio'; render(); scrollTo(0, 0); };
@@ -1539,7 +1561,7 @@ async function openCel(id) {
       if (snap.metadata && snap.metadata.hasPendingWrites) return;
       const d = snap.exists ? JSON.parse(JSON.stringify(snap.data())) : emptySel();
       const next = normSel(Object.assign(emptySel(), d));
-      if (JSON.stringify(next.rows) === JSON.stringify(S.sel.rows) && JSON.stringify(next.yt || {}) === JSON.stringify(S.sel.yt || {}) && next.misa === S.sel.misa && next.misaId === S.sel.misaId && next.hora === S.sel.hora && next.ministro === S.sel.ministro && (next.savedAt || 0) === (S.sel.savedAt || 0)) return;
+      if (JSON.stringify(next.rows) === JSON.stringify(S.sel.rows) && JSON.stringify(next.yt || {}) === JSON.stringify(S.sel.yt || {}) && next.misa === S.sel.misa && next.misaId === S.sel.misaId && next.hora === S.sel.hora && next.ministro === S.sel.ministro && (next.saludo || '') === (S.sel.saludo || '') && (next.savedAt || 0) === (S.sel.savedAt || 0)) return;
       const ae = document.activeElement; const focusId = ae && ae.id;
       S.sel = next; computeDays(); render();
       if (focusId && $('#' + focusId)) $('#' + focusId).focus();
@@ -1945,6 +1967,7 @@ function viewer(title) {
       if (s.caption) { const c = document.createElement('div'); c.className = 'vwcap'; c.textContent = s.caption; sl.appendChild(c); }
       const box = document.createElement('div'); box.className = 'vwb'; sl.appendChild(box);
       if (s.msg) { const p = document.createElement('p'); p.className = 'vwm'; p.textContent = s.msg; box.appendChild(p); }
+      else if (s.html) { box.classList.add('vwhb'); const d = document.createElement('div'); d.className = 'vwhtml'; d.innerHTML = s.html; box.appendChild(d); }
       else if (s.img) {
         const im = document.createElement('img'); im.src = s.img; im.alt = s.caption || 'Partitura'; box.appendChild(im);
         if (s.key) im.onload = () => {
@@ -2059,10 +2082,68 @@ async function showOwn(f, title) {
   try { (await ownSlides(f)).forEach(s => v.add(s)); } catch (e) { v.add({ msg: 'No se pudo abrir la partitura: ' + ((e && e.message) || e) }); }
   v.done();
 }
+function entradaSong() {
+  const r = S.rows.find(r => !r.head && /entrada|procesion|acogimiento/.test(norm(r.label)) && eff(r).some(ch => !ch.day));
+  const ch = r && eff(r).find(ch => !ch.day);
+  return ch ? ch.t : '';
+}
+function autoSaludo() {
+  const c = S.cur; if (!c) return '';
+  const h = String(S.sel.hora || '').toLowerCase();
+  let hr = NaN; const m = h.match(/(\d{1,2})(?::(\d{2}))?/);
+  if (m) { hr = +m[1]; if (/p\.?\s*m/.test(h) && hr < 12) hr += 12; if (/a\.?\s*m/.test(h) && hr === 12) hr = 0; }
+  const saludo = isNaN(hr) ? 'Buenos días' : hr < 12 ? 'Buenos días' : hr < 19 ? 'Buenas tardes' : 'Buenas noches';
+  let min = String(S.sel.ministro || '').trim();
+  if (min && !/^(p\.|pbro|padre|fr\.|fray|mons|monseñor|obispo|arzobispo|cardenal|di[áa]cono|d[áa]c\.|hno|hermano|sr\.|se[ñn]or)/i.test(min)) min = 'el Padre ' + min;
+  else if (min && !/^(el|la)\s/i.test(min)) min = 'el ' + min;
+  const se = seasonOf(c), k = norm(se.name);
+  const t = titleCase(c.title);
+  const song = entradaSong();
+  const parts = [saludo + ', hermanos y hermanas. ¡Bienvenidos a la casa del Señor!'];
+  if (c.tipo === 'exq') parts.push('Nos reunimos en esta ' + (c.forma === 'palabra' ? 'celebración' : 'Misa exequial') + ' para encomendar a Dios a ' + (c.difunto || 'nuestro hermano') + ' y acompañar a su familia con nuestra oración y esperanza en la resurrección.');
+  else {
+    const tiempo = /adviento/.test(k) ? 'En este tiempo de Adviento preparamos con esperanza la venida del Señor.' :
+      /navidad/.test(k) ? 'En este tiempo de Navidad celebramos con alegría que Dios se hizo uno de nosotros.' :
+      /cuaresma/.test(k) ? 'En este tiempo de Cuaresma el Señor nos llama a volver a Él con todo el corazón.' :
+      /triduo|semana santa/.test(k) ? 'Celebramos con fe los misterios de la Pasión, Muerte y Resurrección del Señor.' :
+      /pascua/.test(k) ? 'En este tiempo de Pascua celebramos con alegría a Cristo resucitado.' :
+      /ordinario/.test(k) ? 'En este Tiempo Ordinario caminamos con Jesús, escuchando su Palabra cada domingo.' :
+      /virgen/.test(k) ? 'Con María, nuestra Madre, alabamos a Dios por las maravillas que ha hecho en ella.' :
+      /difuntos/.test(k) ? 'Hoy recordamos con amor y esperanza a todos nuestros fieles difuntos.' : '';
+    const nt = norm(t); let frase;
+    const mr = t.match(/^m[úu]sica para la celebraci[óo]n (del?|de los)\s+(.*)$/i);
+    if (mr) frase = 'Nos alegramos de acompañar hoy la celebración ' + mr[1].toLowerCase() + ' ' + mr[2] + '.';
+    else {
+      const art = /^(nuestra|nuestro|el|la|los|las)\s/.test(nt) ? '' : /^(san|santa|santo|todos los santos)\b/.test(nt) ? 'la solemnidad de ' : /^(inmaculada|bienaventurada|natividad|sagrada|solemnidad|epifania|presentacion|vigilia|anunciacion|ascension|santisima|asuncion|exaltacion|conmemoracion)\b/.test(nt) ? 'la ' : 'el ';
+      frase = 'Celebramos hoy ' + art + t + '.';
+    }
+    parts.push(frase + (tiempo ? ' ' + tiempo : ''));
+  }
+  if (min) parts.push('Preside nuestra celebración ' + min + '.');
+  parts.push('Les pedimos que apaguen o pongan en silencio sus celulares.');
+  parts.push('Por favor, pónganse de pie y cantemos juntos ' + (song ? '«' + song + '».' : 'nuestro canto de entrada.'));
+  return parts.join(' ');
+}
+function esquemaSlideHTML() {
+  const c = S.cur, h = celHeading(), se = seasonOf(c);
+  const meta = [h.line, se.name, S.sel.hora, S.sel.ministro && 'Preside: ' + S.sel.ministro, misaName().trim() && 'Misa: ' + misaName().trim()].filter(Boolean);
+  let list = '', pendingHead = '';
+  S.rows.forEach(r => {
+    if (r.head) { pendingHead = r.label; return; }
+    if (r.kind === 'note') return;
+    const chs = eff(r); if (!chs.length) return;
+    if (pendingHead) { list += '<h4>' + esc(titleCase(pendingHead.toLowerCase())) + '</h4>'; pendingHead = ''; }
+    list += '<div class="eqr"><span class="eql">' + esc(r.label) + '</span><span class="eqv">' + chs.map(ch => '<span class="eqc"><b>' + esc(ch.t) + '</b>' + (choiceNum(ch) ? '<i>' + esc(choiceNum(ch)) + '</i>' : '') + '</span>').join('') + '</span></div>';
+  });
+  return '<div class="eqp" style="--sc:' + se.color + '"><div class="eqh"><small>Esquema de la celebración</small><h2>' + esc(h.title) + '</h2><p>' + meta.map(esc).join(' · ') + '</p></div>' +
+    '<div class="eqs"><small>Saludo inicial</small><p>' + esc(S.sel.saludo || autoSaludo()).replace(/\n/g, '<br>') + '</p></div>' +
+    (list ? '<div class="eql-wrap">' + list + '</div>' : '<p class="vwm">Todavía no hay cantos escogidos.</p>') + '</div>';
+}
 async function showAllScores() {
   const items = [];
   S.rows.forEach(r => { if (r.head || r.kind === 'note') return; eff(r).forEach(ch => { if (ch.file || ch.n || ch.f3 || ch.rya) items.push({ r, ch }); }); });
   const v = viewer('Partituras en orden · ' + celHeading().title);
+  v.add({ caption: 'Esquema y saludo inicial', html: esquemaSlideHTML() });
   for (const { r, ch } of items) {
     if (!v.alive()) return;
     const cap = shortLabel(r) + ' · ' + ch.t + (choiceNum(ch) ? ' · ' + choiceNum(ch) : '');
@@ -2072,7 +2153,7 @@ async function showAllScores() {
     else if (S.rya) rySlides(+ch.rya, cap).forEach(s => v.add(s));
     else v.add({ caption: cap, msg: 'Carga Responde y Aclama en “Libros y partituras” para ver esta partitura en este dispositivo.' });
   }
-  if (!items.length) v.add({ msg: 'Todavía no has escogido cantos con número de Flor y Canto o de Responde y Aclama.' });
+  if (!items.length) v.add({ msg: 'Todavía no has escogido cantos con número de Flor y Canto, Responde y Aclama o partitura propia.' });
   v.done();
 }
 
