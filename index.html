@@ -154,7 +154,9 @@ label.f input{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1p
 .mbody canvas{width:100%;height:auto;display:block}
 .vw{position:fixed;inset:0;z-index:40;background:light-dark(#e9e8ec,#232127);display:flex;flex-direction:column}
 .vwh{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));background:#18161a;color:#fff}
-.vwh strong{margin-right:auto;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vwh strong{margin-right:auto;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
+.vwh button{flex:0 0 auto}
+@media (max-width:480px){.vwh{gap:8px}.vwh strong{font-size:14px}.vwn,.vwx{padding:7px 10px!important}}
 .vwc{font-size:14px;opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap}
 .vwx{background:#fff;color:#18161a;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
 .vwt{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior:contain;outline:none;scrollbar-width:none}
@@ -1817,7 +1819,15 @@ async function pagesFor(n, ed) {
   const z = next ? Math.max(a, next - 1) : a + 1;
   const out = []; for (let p = a; p <= Math.min(z, a + 7); p++) out.push(p);
   if (next && next > z) {
-    try { const tc = await (await B.doc.getPage(next)).getTextContent(); if (tc.items.some(i => new RegExp('^\\s*' + n + '(\\s|—|$)').test(i.str))) out.push(next); } catch (e) {}
+    try {
+      const pg = await B.doc.getPage(next), H = pg.getViewport({ scale: 1 }).height, tc = await pg.getTextContent();
+      const it = tc.items.map(i => ({ s: i.str.trim(), y: H - i.transform[5], h: i.height }));
+      const own = it.some(i => new RegExp('^' + n + '(\\s|—|$)').test(i.s));
+      const cont = it.some(i => i.y < H * 0.1 && /cont\./i.test(i.s));
+      const heads = it.filter(i => /^\d{1,3}$/.test(i.s) && i.h >= 20).map(i => i.y);
+      const firstHead = heads.length ? Math.min(...heads) : H;
+      if (own || (cont && firstHead > H * 0.15)) out.push(next);
+    } catch (e) {}
   }
   return out;
 }
