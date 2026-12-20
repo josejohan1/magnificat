@@ -112,6 +112,30 @@ label.f input{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1p
 .reads dt{font-weight:600}
 .reads dd{margin:0;color:var(--mute)}
 .setup{max-width:1240px;margin:0 auto;padding-block:30px 60px}
+.bkhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:4px 0 18px}
+.bkhead h2{margin:0;font-size:26px}
+.bkhead p{margin:0;color:var(--mute);font-size:14.5px}
+.bkdots{display:flex;gap:5px}.bkdots i{width:10px;height:10px;border-radius:50%;background:var(--line)}.bkdots i.on{background:var(--gold)}
+.bkgrp{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:22px 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.bkgrp small{text-transform:none;letter-spacing:0;font-weight:400;font-size:13px}
+.bkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:10px}
+.bk{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-left:5px solid var(--bk);border-radius:12px;background:var(--bg)}
+.bkic{flex:0 0 auto;width:52px;height:52px;border-radius:12px;background:var(--bk);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;letter-spacing:.02em}
+.bkmain{flex:1;min-width:0}
+.bkmain h4{margin:0;font-size:17px;line-height:1.25;color:var(--ink)}
+.bksub{margin:2px 0 6px;font-size:13.5px;color:var(--mute);line-height:1.35}
+.bkst{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--line) 70%,transparent);color:var(--mute);max-width:100%;overflow-wrap:anywhere}
+.bk-ok .bkst{background:color-mix(in srgb,#3d8b4f 16%,transparent);color:#2f7a42}
+.bk-busy .bkst{background:color-mix(in srgb,var(--gold) 20%,transparent);color:var(--ink)}
+.bk-warn .bkst{background:color-mix(in srgb,#c47a1c 18%,transparent);color:#9a5d10}
+:root[data-modo=oscuro] .bk-ok .bkst,:root[data-modo=medio] .bk-ok .bkst{color:#8fd19e}
+:root[data-modo=oscuro] .bk-warn .bkst,:root[data-modo=medio] .bk-warn .bkst{color:#f0b866}
+.bk-off .bkic{opacity:.55}
+.bkbtn{flex:0 0 auto;align-self:center}
+.bk .bar{margin-top:8px}.bk .msg{margin:6px 0 0}.bk #bExqNew{margin-top:8px}
+.bknote{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--mute);margin:16px 0 4px}
+.bknote svg{flex:0 0 auto;width:18px;height:18px;margin-top:1px}
+@media (max-width:520px){.bk{flex-wrap:wrap;align-items:flex-start;gap:10px 12px}.bkic{width:44px;height:44px;font-size:13px}.bkmain{flex:1 1 calc(100% - 60px)}.bkbtn{margin-left:56px;align-self:flex-start}.bkhead h2{font-size:23px}}
 .card{border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px;background:var(--bg)}
 .card h3{margin:0 0 6px;font:600 22px/1.2 "EB Garamond",Georgia,serif}
 .card p{margin:0 0 12px;color:var(--mute);font-size:15px}
@@ -140,6 +164,22 @@ label.f input{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1p
 .vwb{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 6px calc(env(safe-area-inset-bottom,0px) + 6px)}
 .vwb img{max-width:100%;max-height:100%;object-fit:contain;display:block;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.18)}
 .vwb canvas{max-width:100%;max-height:100%;width:auto;height:auto;display:block;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.vwp{position:relative;flex:0 0 auto;box-shadow:0 1px 6px rgba(0,0,0,.18);background:#fff}
+.vwp>canvas,.vwp>img{max-width:none;max-height:none;box-shadow:none}
+.vwp .vwo{position:absolute;inset:0;width:100%;height:100%;background:transparent;pointer-events:none;box-shadow:none}
+.vw.anno .vwo{pointer-events:auto;touch-action:none;cursor:crosshair}
+.vw.anno .vwt{overflow-x:hidden}
+.vwn{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.vwn[aria-pressed=true]{background:#ffe330;color:#18161a;border-color:#ffe330}
+.vwtool{display:none;align-items:center;gap:6px;padding:6px max(10px,env(safe-area-inset-left,0px));background:#2b2830;color:#fff;overflow-x:auto;scrollbar-width:none}
+.vw.anno .vwtool{display:flex}
+.vwtool button{flex:0 0 auto;min-width:44px;height:40px;border-radius:10px;border:2px solid transparent;background:#3d3943;color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0 10px}
+.vwtool button[data-act=clear]{font-size:13px;font-weight:600}
+.vwtool button[aria-pressed=true]{border-color:#ffe330;background:#55505c}
+.vwtool i{width:20px;height:20px;border-radius:50%;display:block;border:2px solid #fff}
+.vwtool i.hl{border-radius:4px;background:rgba(255,227,48,.85);width:24px;height:14px}
+.vwtool .sep{width:1px;height:28px;background:rgba(255,255,255,.25);flex:0 0 auto}
+.vwhint{font-size:12.5px;opacity:.75;white-space:nowrap;margin-left:4px}
 .vwm{color:#3b3a40;font-size:16px;padding:24px;text-align:center;max-width:30em}
 .vwa{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:10px;background:rgba(24,22,26,.55);color:#fff;font-size:34px;line-height:1;cursor:pointer}
 .vwa.prev{left:max(6px,env(safe-area-inset-left,0px))}.vwa.next{right:max(6px,env(safe-area-inset-right,0px))}
@@ -1268,32 +1308,63 @@ function authMsg(code) {
   if (/api-key|referer|requests-from-referer/.test(c)) return 'La clave de Firebase no permite este sitio. Agrega josejohan1.github.io en las restricciones de la clave.';
   return 'No se pudo: ' + c;
 }
+function bookTile(o) {
+  const st = o.state || 'off';
+  const pill = { ok: '✓ ', busy: '', warn: '', off: '' }[st] + o.status;
+  return '<article class="bk bk-' + st + '"' + (o.id ? ' id="' + o.id + '"' : '') + ' style="--bk:' + o.color + '">' +
+    '<div class="bkic" aria-hidden="true">' + o.code + '</div>' +
+    '<div class="bkmain"><h4>' + o.title + '</h4><p class="bksub">' + o.sub + '</p>' +
+    '<span class="bkst">' + esc(pill) + '</span>' + (o.extra || '') + '</div>' +
+    (o.input ? '<label class="btn sm bkbtn' + (st === 'ok' ? '' : ' gold') + '">' + (st === 'ok' ? 'Cambiar' : 'Abrir PDF') + '<input type="file" class="vh" id="' + o.input + '" accept="application/pdf"></label>' : '') +
+    '</article>';
+}
 function setup() {
   const ed = S.canEdit;
   let h = '<section class="setup gut">';
   if (!S.ready) return h + '<p class="msg">Cargando…</p></section>';
-  h += accountCard();
-  if (ed) {
-    h += '<div class="card"><h3>Liturgia y Canción</h3><p>Sube el PDF de <b>Liturgia y Canción: Páginas de Planificación</b> de cada año (A, B o C). La app separa cada domingo y fiesta con sus cantos sugeridos y su esquema, y lo guarda en tu cuenta.</p>' +
-      '<label class="drop" id="dropL"><input type="file" id="fLyc" accept="application/pdf"><b>Elegir PDF de Liturgia y Canción</b><div class="msg">o arrástralo aquí</div></label>' +
-      (S.upload ? '<div class="bar"><i style="width:' + Math.round(S.upload.p * 100) + '%"></i></div><div class="msg" id="upMsg">' + esc(S.upload.msg) + '</div>' : '') + '</div>';
-  } else if (!S.libros.length) {
-    h += '<div class="card"><h3>Aún no hay libros</h3><p>Cuando el director suba Liturgia y Canción, aquí verás los cantos de cada Misa.</p></div>';
+  const A = window.magnificatAuth, signedIn = A && A.user();
+  if (A && !signedIn) h += accountCard();
+  if (!ed && !S.libros.length) h += '<div class="card"><h3>Aún no hay libros</h3><p>Cuando el director suba Liturgia y Canción, aquí verás los cantos de cada Misa.</p></div>';
+  // estado
+  const lycs = S.libros.filter(l => l.id !== 'exequias');
+  const xl = exqLibro(), tp = xl && xl.tpl;
+  const ryaYears = Object.keys(S.ryaDb || {}).filter(y => S.ryaDb[y]);
+  const states = [lycs.length > 0, !!S.ryaLocal, !!S.fc, !!S.fc3, !!tp];
+  const nOk = states.filter(Boolean).length;
+  h += '<div class="bkhead"><h2>Biblioteca</h2><p>' + nOk + ' de 5 libros listos en este dispositivo</p><div class="bkdots" aria-hidden="true">' + states.map(x => '<i class="' + (x ? 'on' : '') + '"></i>').join('') + '</div></div>';
+  // libros del año
+  h += '<h3 class="bkgrp">Libros del año <small>Cámbialos cada año litúrgico</small></h3><div class="bkgrid">';
+  h += bookTile({ id: 'dropL', code: 'LyC', color: '#6b4c8a', title: 'Liturgia y Canción', sub: 'Planificación: domingos, fiestas y cantos sugeridos',
+    state: S.upload ? 'busy' : lycs.length ? 'ok' : 'off',
+    status: S.upload ? 'Leyendo…' : lycs.length ? lycs.map(l => l.titulo.replace(/^Liturgia y Canci[oó]n\s*/i, '') || l.titulo).join(' · ') + ' · ' + lycs.reduce((n, l) => n + (l.cels || []).length, 0) + ' celebraciones' : 'Falta subir',
+    input: ed ? 'fLyc' : '',
+    extra: S.upload ? '<div class="bar"><i style="width:' + Math.round(S.upload.p * 100) + '%"></i></div><div class="msg" id="upMsg">' + esc(S.upload.msg) + '</div>' : '' });
+  h += bookTile({ code: 'RyA', color: '#2a6a9e', title: 'Responde y Aclama', sub: 'Salmo y aclamación de cada domingo',
+    state: S.ryaLocal ? 'ok' : S.rya ? 'busy' : ryaYears.length ? 'warn' : 'off',
+    status: S.ryaLocal ? (S.ryaLocal.year ? S.ryaLocal.year + ' · ' : '') + S.rya.numPages + ' páginas' : S.rya ? 'Leyendo los salmos…' : ryaYears.length ? 'Salmos ' + ryaYears.join(', ') + ' en tu cuenta · abre el PDF para ver partituras' : 'Falta abrir',
+    input: 'fRya2' });
+  h += '</div>';
+  // himnarios
+  h += '<h3 class="bkgrp">Himnarios <small>Se quedan de un año a otro</small></h3><div class="bkgrid">';
+  h += bookTile({ code: 'FC4', color: '#9e3438', title: 'Flor y Canto, 4ª edición', sub: 'Partituras con número FC4',
+    state: S.fc ? 'ok' : S.fcLoading ? 'busy' : 'off', status: S.fc ? Object.keys(S.fc.map).length + ' cantos' : S.fcLoading ? 'Leyendo el índice…' : 'Falta abrir', input: 'fFc2' });
+  h += bookTile({ code: 'FC3', color: '#a8742a', title: 'Flor y Canto, 3ª edición', sub: 'Para los cantos que no están en FC4',
+    state: S.fc3 ? 'ok' : S.fc3Loading ? 'busy' : S.fc3Err ? 'warn' : 'off', status: S.fc3 ? Object.keys(S.fc3.map).length + ' cantos' : S.fc3Loading ? 'Leyendo el índice…' : S.fc3Err ? S.fc3Err : 'Falta abrir', input: 'fFc3' });
+  h += '</div>';
+  // rituales
+  if (ed || xl) {
+    h += '<h3 class="bkgrp">Rituales</h3><div class="bkgrid">';
+    h += bookTile({ code: 'EXQ', color: '#4a4458', title: 'Exequias cristianas', sub: 'Música para Exequias Cristianas · cantos y lecturas',
+      state: S.exqUp && !tp ? 'busy' : tp ? 'ok' : 'off',
+      status: tp ? tp.sections.reduce((a, x) => a + x.songs.length, 0) + ' cantos · ' + (xl.cels || []).length + ' funerales creados' : S.exqUp ? S.exqUp : 'Falta subir',
+      input: ed ? 'fExq' : '',
+      extra: (S.exqUp && tp ? '<div class="msg">' + esc(S.exqUp) + '</div>' : '') + '<div class="msg" id="exqMsg" aria-live="polite"></div>' + (tp && ed ? '<button class="btn sm" id="bExqNew">' + ico('candle') + 'Nueva Misa de exequias</button>' : '') });
+    h += '</div>';
   }
-  if (ed || exqLibro()) {
-    const xl = exqLibro(), tp = xl && xl.tpl;
-    h += '<div class="card"><h3>Exequias cristianas</h3><p>Sube el PDF de <b>Música para Exequias Cristianas</b>. Con él puedes crear una Misa de exequias para cada funeral, con sus cantos sugeridos y las lecturas del Ritual para escoger.</p>' +
-      (tp ? '<p class="msg">Listo: ' + tp.sections.length + ' momentos con ' + tp.sections.reduce((a, x) => a + x.songs.length, 0) + ' cantos y ' + Object.values(tp.lecturas || {}).reduce((a, b) => a + b.length, 0) + ' lecturas · ' + (xl.cels || []).length + ' funerales creados.</p>' + (ed ? '<p><button class="btn gold" id="bExqNew">' + ico('candle') + 'Nueva Misa de exequias</button></p>' : '') : '') +
-      (ed ? '<label class="drop"><input type="file" id="fExq" accept="application/pdf"><b>' + (tp ? 'Cambiar el PDF de Exequias' : 'Elegir PDF de Exequias Cristianas') + '</b></label><div class="msg" id="exqMsg" aria-live="polite">' + esc(S.exqUp || '') + '</div>' : '') + '</div>';
-  }
-  if (S.libros.filter(l => l.id !== 'exequias').length) h += '<div class="card"><h3>Libros guardados</h3>' + S.libros.filter(l => l.id !== 'exequias').map(l => '<p style="margin:0 0 4px;color:var(--ink)">' + esc(l.titulo) + ' · ' + (l.cels || []).length + ' celebraciones</p>').join('') + '</div>';
-  h += '<div class="card"><h3>Responde y Aclama</h3><p>Abre el PDF del libro de salmos para ver la partitura de cada salmo desde la app. Se guarda solo en este dispositivo y no se comparte con nadie, como pide la licencia del libro electrónico.</p>' +
-    '<label class="drop"><input type="file" id="fRya2" accept="application/pdf"><b>' + (S.ryaLocal ? 'Cargado: ' + S.rya.numPages + ' páginas, salmos del día listos · cambiar' : S.rya ? 'Leyendo los salmos de cada domingo…' : 'Elegir PDF de Responde y Aclama') + '</b></label></div>';
-  h += '<div class="card"><h3>Flor y Canto, 4ª edición</h3><p>Abre el PDF de Flor y Canto para ver la partitura de cada canto con su número FC4. Igual que Responde y Aclama, se guarda solo en este dispositivo y no se comparte.</p>' +
-    '<label class="drop"><input type="file" id="fFc2" accept="application/pdf"><b>' + (S.fc ? 'Cargado: ' + Object.keys(S.fc.map).length + ' cantos encontrados · cambiar' : S.fcLoading ? 'Leyendo el índice de cantos…' : 'Elegir PDF de Flor y Canto') + '</b></label></div>';
-  h += '<div class="card"><h3>Flor y Canto, 3ª edición</h3><p>Abre el PDF de Flor y Canto 3 para ver la partitura de los cantos que no están en FC4. También se guarda solo en este dispositivo.</p>' +
-    '<label class="drop"><input type="file" id="fFc3" accept="application/pdf"><b>' + (S.fc3 ? 'Cargado: ' + Object.keys(S.fc3.map).length + ' cantos encontrados · cambiar' : S.fc3Loading ? 'Leyendo el índice de cantos…' : 'Elegir PDF de Flor y Canto 3') + '</b></label>' + (S.fc3Err ? '<p class="msg">' + esc(S.fc3Err) + '</p>' : '') + '</div>';
-  if (window.selmusLocal) h += '<div class="card"><h3>Respaldo</h3><p>Tus selecciones se guardan solo en este dispositivo. Para pasarlas a otro teléfono o tableta, descarga un respaldo aquí y ábrelo allá con “Importar respaldo”.</p><div class="acts"><button class="btn" id="bExp">Descargar respaldo</button><label class="btn">Importar respaldo<input type="file" id="fImp" accept="application/json,.json" class="vh"></label></div></div>';
+  h += '<p class="bknote">' + ico('book') + 'Los PDF de los libros se quedan solo en este teléfono o tableta, como piden sus licencias. Ábrelos una vez en cada dispositivo.</p>';
+  // cuenta y respaldo
+  if (signedIn) h += '<h3 class="bkgrp">Cuenta</h3>' + accountCard();
+  if (window.selmusLocal && !signedIn) h += '<h3 class="bkgrp">Respaldo</h3><div class="card"><p>Sin cuenta, tus selecciones se guardan solo en este dispositivo. Para pasarlas a otro, descarga un respaldo y ábrelo allá con “Importar respaldo”.</p><div class="acts"><button class="btn" id="bExp">Descargar respaldo</button><label class="btn">Importar respaldo<input type="file" id="fImp" accept="application/json,.json" class="vh"></label></div></div>';
   if (S.index.length) h += '<p><button class="btn" id="bBack">Volver a la Misa</button></p>';
   return h + '</section>';
 }
@@ -1774,20 +1845,96 @@ async function cropFor(doc, num, n) {
   if (bottom - top < 80) { top = 0; bottom = v.height; }
   return { pg, v, top, bottom, left, right };
 }
+/* ---------- anotaciones sobre la partitura ---------- */
+const ANN_TOOLS = [['red', '<i style="background:#d22"></i>', 'Lápiz rojo'], ['blue', '<i style="background:#1f5fd1"></i>', 'Lápiz azul'], ['black', '<i style="background:#111"></i>', 'Lápiz negro'], ['hl', '<i class="hl"></i>', 'Resaltador amarillo'], ['erase', '⌫', 'Borrador']];
+const ANN_STYLE = { red: ['#d22', 0.0035, 1], blue: ['#1f5fd1', 0.0035, 1], black: ['#111', 0.003, 1], hl: ['#ffe330', 0.022, 0.38] };
+async function annLoad(key) {
+  if (S.mem['ann:' + key]) return S.mem['ann:' + key];
+  let d = null;
+  if (S.db) { try { const sn = await S.db.doc('ann/' + key).get(); if (sn.exists) d = sn.data(); } catch (e) {} }
+  return (S.mem['ann:' + key] = (d && d.strokes) ? JSON.parse(JSON.stringify(d.strokes)) : []);
+}
+async function annSave(key, strokes) {
+  S.mem['ann:' + key] = strokes;
+  if (!S.db) return;
+  try { if (strokes.length) await S.db.doc('ann/' + key).set({ strokes, at: Date.now() }); else await S.db.doc('ann/' + key).delete(); }
+  catch (e) { console.error(e); toast('No se pudo guardar la anotación: ' + ((e && e.message) || e)); }
+}
+function annPad(wrap, pw, ph, key, ann) {
+  const cv = document.createElement('canvas'); cv.className = 'vwo'; cv.width = pw; cv.height = ph; wrap.appendChild(cv);
+  const g = cv.getContext('2d');
+  let strokes = [], live = null, dirty = false, saveT = null, swipe = null;
+  const drawStroke = st => {
+    const [col, w, a] = ANN_STYLE[st.c] || ANN_STYLE.red; const p = st.p; if (!p || p.length < 2) return;
+    g.save(); g.globalAlpha = a; g.strokeStyle = col; g.fillStyle = col; g.lineCap = st.c === 'hl' ? 'butt' : 'round'; g.lineJoin = 'round'; g.lineWidth = Math.max(1, w * pw);
+    if (st.c === 'hl') g.globalCompositeOperation = 'multiply';
+    g.beginPath(); g.moveTo(p[0] * pw, p[1] * ph);
+    if (p.length === 2) { g.arc(p[0] * pw, p[1] * ph, g.lineWidth / 2, 0, 7); g.fill(); }
+    else { for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] * pw, p[i + 1] * ph); g.stroke(); }
+    g.restore();
+  };
+  const redraw = () => { g.clearRect(0, 0, pw, ph); strokes.forEach(drawStroke); if (live) drawStroke(live); };
+  const changed = () => { dirty = true; clearTimeout(saveT); saveT = setTimeout(flush, 900); };
+  const flush = () => { clearTimeout(saveT); if (!dirty) return; dirty = false; annSave(key, strokes); };
+  const pt = e => { const r = cv.getBoundingClientRect(); return [Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 10000) / 10000, Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * 10000) / 10000]; };
+  const eraseAt = q => { const rr = 0.018; const n0 = strokes.length; strokes = strokes.filter(st => { for (let i = 0; i < st.p.length; i += 2) if (Math.hypot(st.p[i] - q[0], (st.p[i + 1] - q[1]) * ph / pw) < rr) return false; return true; }); if (strokes.length !== n0) { redraw(); changed(); } };
+  let erasing = false;
+  cv.addEventListener('pointerdown', e => {
+    if (!ann.on) return;
+    if (e.pointerType === 'pen') { if (!ann.penSeen) { ann.penSeen = true; const h = wrap.closest('.vw').querySelector('.vwhint'); if (h) h.textContent = 'Lápiz: escribe · Dedo: pasa la página'; } }
+    if (e.pointerType === 'touch' && ann.penSeen) { swipe = { x: e.clientX, y: e.clientY, id: e.pointerId }; return; }
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    erasing = ann.tool === 'erase' || e.button === 5 || e.button === 2 || (e.buttons & 32) === 32;
+    if (erasing) { eraseAt(pt(e)); return; }
+    live = { c: ann.tool, p: pt(e) }; redraw();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!ann.on || swipe) return;
+    if (erasing) { e.preventDefault(); eraseAt(pt(e)); return; }
+    if (!live) return; e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    evs.forEach(ev => { const q = pt(ev); const n = live.p.length; if (Math.abs(q[0] - live.p[n - 2]) + Math.abs(q[1] - live.p[n - 1]) > 0.0015) live.p.push(q[0], q[1]); });
+    redraw();
+  });
+  const end = e => {
+    if (swipe && e.pointerId === swipe.id) { const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y; swipe = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) ann.go(dx < 0 ? 1 : -1); return; }
+    if (erasing) { erasing = false; return; }
+    if (!live) return; strokes.push(live); live = null; redraw(); changed();
+  };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('contextmenu', e => { if (ann.on) e.preventDefault(); });
+  annLoad(key).then(st => { strokes = st.slice(); redraw(); });
+  const pad = { undo() { if (strokes.length) { strokes.pop(); redraw(); changed(); } }, clear() { strokes = []; redraw(); changed(); }, count: () => strokes.length, flush };
+  ann.pads.push(pad);
+  return pad;
+}
 function viewer(title) {
   const el = document.createElement('div'); el.className = 'vw'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
-  el.innerHTML = '<div class="vwh"><strong></strong><span class="vwc"></span><button class="vwx" aria-label="Cerrar">Cerrar</button></div><div class="vwt" tabindex="0"></div><button class="vwa prev" aria-label="Página anterior">‹</button><button class="vwa next" aria-label="Página siguiente">›</button>';
+  el.innerHTML = '<div class="vwh"><strong></strong><span class="vwc"></span>' + (S.canEdit ? '<button class="vwn" aria-pressed="false">✎ Anotar</button>' : '') + '<button class="vwx" aria-label="Cerrar">Cerrar</button></div>' +
+    '<div class="vwtool" role="toolbar" aria-label="Herramientas de anotación">' + ANN_TOOLS.map(t => '<button data-tool="' + t[0] + '" aria-label="' + t[2] + '" title="' + t[2] + '"' + (t[0] === 'red' ? ' aria-pressed="true"' : '') + '>' + t[1] + '</button>').join('') +
+    '<span class="sep"></span><button data-act="undo" title="Deshacer" aria-label="Deshacer">↶</button><button data-act="clear" title="Borrar todo en esta página" aria-label="Borrar todo en esta página">Borrar página</button><span class="vwhint"></span></div><div class="vwt" tabindex="0"></div><button class="vwa prev" aria-label="Página anterior">‹</button><button class="vwa next" aria-label="Página siguiente">›</button>';
   el.querySelector('strong').textContent = title;
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
   const track = el.querySelector('.vwt'); const cnt = el.querySelector('.vwc');
   const slides = []; let alive = true;
-  const close = () => { alive = false; obs.disconnect(); el.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', key); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} };
+  const ann = { on: false, tool: 'red', penSeen: false, pads: [] };
+  const close = () => { alive = false; obs.disconnect(); ann.pads.forEach(pd => pd.flush()); el.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', key); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} };
   const cur = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
   const go = d => { const i = Math.max(0, Math.min(slides.length - 1, cur() + d)); track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' }); };
   const upd = () => { cnt.textContent = slides.length ? (cur() + 1) + ' / ' + slides.length : ''; el.querySelector('.prev').disabled = cur() <= 0; el.querySelector('.next').disabled = cur() >= slides.length - 1; };
   const key = e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); } else if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', key);
   el.querySelector('.vwx').onclick = close; el.querySelector('.prev').onclick = () => go(-1); el.querySelector('.next').onclick = () => go(1);
+  const hint = el.querySelector('.vwhint');
+  const setHint = () => { hint.textContent = ann.penSeen ? 'Lápiz: escribe · Dedo: pasa la página' : 'Escribe con el dedo o el lápiz · ‹ › para pasar la página'; };
+  const nb = el.querySelector('.vwn');
+  if (nb) nb.onclick = () => { ann.on = !ann.on; nb.setAttribute('aria-pressed', ann.on); nb.textContent = ann.on ? 'Listo' : '✎ Anotar'; el.classList.toggle('anno', ann.on); setHint(); if (!ann.on) ann.pads.forEach(pd => pd.flush()); };
+  el.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { ann.tool = b.dataset.tool; el.querySelectorAll('[data-tool]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  const curPad = () => { const sl = slides[cur()]; return sl && sl._pad; };
+  el.querySelector('[data-act=undo]').onclick = () => { const pd = curPad(); if (pd) pd.undo(); };
+  const clb = el.querySelector('[data-act=clear]'); let clT = null;
+  clb.onclick = () => { const pd = curPad(); if (!pd || !pd.count()) return; if (!clT) { clb.textContent = '¿Seguro? Toca otra vez'; clT = setTimeout(() => { clT = null; clb.textContent = 'Borrar página'; }, 3000); return; } clearTimeout(clT); clT = null; clb.textContent = 'Borrar página'; pd.clear(); };
+  ann.go = go;
   track.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
   const obs = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && en.target._draw) { const f = en.target._draw; en.target._draw = null; f(); } }), { root: track, rootMargin: '0px 100% 0px 100%' });
   try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -1798,7 +1945,16 @@ function viewer(title) {
       if (s.caption) { const c = document.createElement('div'); c.className = 'vwcap'; c.textContent = s.caption; sl.appendChild(c); }
       const box = document.createElement('div'); box.className = 'vwb'; sl.appendChild(box);
       if (s.msg) { const p = document.createElement('p'); p.className = 'vwm'; p.textContent = s.msg; box.appendChild(p); }
-      else if (s.img) { const im = document.createElement('img'); im.src = s.img; im.alt = s.caption || 'Partitura'; box.appendChild(im); }
+      else if (s.img) {
+        const im = document.createElement('img'); im.src = s.img; im.alt = s.caption || 'Partitura'; box.appendChild(im);
+        if (s.key) im.onload = () => {
+          const W = box.clientWidth || innerWidth, H = box.clientHeight || innerHeight, fit = Math.min(W / im.naturalWidth, H / im.naturalHeight, 1.5);
+          const dw = Math.floor(im.naturalWidth * fit), dh = Math.floor(im.naturalHeight * fit);
+          const wrap = document.createElement('div'); wrap.className = 'vwp'; wrap.style.width = dw + 'px'; wrap.style.height = dh + 'px';
+          im.style.width = dw + 'px'; im.style.height = dh + 'px'; box.innerHTML = ''; wrap.appendChild(im); box.appendChild(wrap);
+          const r = Math.min(3, devicePixelRatio || 1); sl._pad = annPad(wrap, Math.floor(dw * r), Math.floor(dh * r), s.key, ann);
+        };
+      }
       else {
         box.innerHTML = '<p class="vwm">Cargando…</p>';
         sl._draw = async () => {
@@ -1814,7 +1970,11 @@ function viewer(title) {
             const cv = document.createElement('canvas'); cv.width = Math.floor(cw * sc); cv.height = Math.floor(ch * sc);
             const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
             g.drawImage(off, Math.floor(c.left * sc), Math.floor(c.top * sc), cv.width, cv.height, 0, 0, cv.width, cv.height);
-            box.innerHTML = ''; box.appendChild(cv);
+            box.innerHTML = '';
+            const dw = Math.floor(cw * fit), dh = Math.floor(ch * fit);
+            const wrap = document.createElement('div'); wrap.className = 'vwp'; wrap.style.width = dw + 'px'; wrap.style.height = dh + 'px';
+            cv.style.width = dw + 'px'; cv.style.height = dh + 'px'; wrap.appendChild(cv); box.appendChild(wrap);
+            if (s.key) sl._pad = annPad(wrap, cv.width, cv.height, s.key, ann);
           } catch (e) { box.innerHTML = ''; const p = document.createElement('p'); p.className = 'vwm'; p.textContent = 'No se pudo mostrar esta página.'; box.appendChild(p); }
         };
       }
@@ -1825,11 +1985,11 @@ function viewer(title) {
 }
 async function fcSlides(n, caption, ed) {
   const pages = await pagesFor(n, ed);
-  return pages.map((p, i) => ({ doc: S[fcK(ed || '4')].doc, page: p, n, caption: caption ? caption + (pages.length > 1 ? ' · ' + (i + 1) + '/' + pages.length : '') : '' }));
+  return pages.map((p, i) => ({ key: 'fc' + (ed || '4') + '_' + n + '_' + p, doc: S[fcK(ed || '4')].doc, page: p, n, caption: caption ? caption + (pages.length > 1 ? ' · ' + (i + 1) + '/' + pages.length : '') : '' }));
 }
 function rySlides(p, caption) {
   const ps = ryaRange(p).map(x => x + S.ryaOff).filter(x => x >= 1 && x <= S.rya.numPages);
-  return ps.map((x, i) => ({ doc: S.rya, page: x, n: null, caption: caption ? caption + (ps.length > 1 ? ' · ' + (i + 1) + '/' + ps.length : '') : '' }));
+  return ps.map((x, i) => ({ key: 'rya' + ((S.ryaLocal && S.ryaLocal.year) || '') + '_' + x, doc: S.rya, page: x, n: null, caption: caption ? caption + (ps.length > 1 ? ' · ' + (i + 1) + '/' + ps.length : '') : '' }));
 }
 async function showFc(n, ed) {
   ed = ed || '4'; const K = fcK(ed); const name = ed === '3' ? 'Flor y Canto 3' : 'Flor y Canto';
@@ -1889,10 +2049,11 @@ async function ownSlides(f, caption) {
   const blob = await getFile(f);
   if (/pdf/.test(f.type || blob.type)) {
     const lib = await pdfjs(); const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
-    return Array.from({ length: doc.numPages }, (_, i) => ({ doc, page: i + 1, n: null, caption: caption ? caption + (doc.numPages > 1 ? ' · ' + (i + 1) + '/' + doc.numPages : '') : '' }));
+    return Array.from({ length: doc.numPages }, (_, i) => ({ key: ownKey(f) + '_' + (i + 1), doc, page: i + 1, n: null, caption: caption ? caption + (doc.numPages > 1 ? ' · ' + (i + 1) + '/' + doc.numPages : '') : '' }));
   }
-  return [{ img: URL.createObjectURL(blob), caption: caption || '' }];
+  return [{ key: ownKey(f) + '_1', img: URL.createObjectURL(blob), caption: caption || '' }];
 }
+function ownKey(f) { return 'own_' + String(f.ref || f.name || 'x').replace(/[^\w-]/g, '_').slice(0, 80); }
 async function showOwn(f, title) {
   const v = viewer(title || 'Partitura');
   try { (await ownSlides(f)).forEach(s => v.add(s)); } catch (e) { v.add({ msg: 'No se pudo abrir la partitura: ' + ((e && e.message) || e) }); }
