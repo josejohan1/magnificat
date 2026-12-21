@@ -318,6 +318,12 @@ main.gut{max-width:1000px;margin:0 auto;padding-block:16px 30px;display:block}
 .rstext p{margin:10px 0;font-size:16.5px;line-height:1.55}
 .rstext b{color:var(--season-text,var(--ink))}
 .rescard textarea{width:100%;margin-top:10px;font:inherit;font-size:15.5px;line-height:1.5;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+body:has(form.add input:focus) .savebar:not(.ok){position:static;box-shadow:none}
+.tsug:empty{display:none}.tsug{margin:6px 0 4px}.tsh{margin:4px 0 6px;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.numpick{margin:8px 0 4px;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--season) 35%,var(--line));background:color-mix(in srgb,var(--season) 7%,var(--bg))}
+.numpick>p{margin:0 0 8px;font-weight:600}
+.npb{display:flex;width:100%;align-items:baseline;gap:10px;text-align:left;padding:10px 12px;margin:0 0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
+.npb b{flex:0 0 auto;font-weight:800}.npb span{flex:1;min-width:0}
 .aibox{margin:10px 0 4px}.btn.ai{background:linear-gradient(135deg,var(--season),color-mix(in srgb,var(--season) 65%,#000));color:#fff;border-color:transparent}.btn.ai:disabled{opacity:.7}.msg.err{color:#b3261e}
 .rsinc{display:flex;gap:10px;align-items:flex-start;margin:12px 0 6px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--season) 8%,var(--bg));cursor:pointer}
 .rsinc input{width:20px;height:20px;margin-top:2px;accent-color:var(--season);flex:0 0 auto}
@@ -1261,6 +1267,96 @@ async function buildSongIndex() {
   S.buildingIdx = false;
   if (S.tab === 'cantos') render();
 }
+/* ---------- títulos de Flor y Canto (para buscar por nombre) ---------- */
+S.titles = { '4': null, '3': null };
+const cleanTitle = t => { t = String(t || '').replace(/\s*\/\s*$/, '').replace(/\s+/g, ' ').trim(); const h = t.length / 2; if (t.length > 6 && t.length % 2 === 1 && t.slice(0, (t.length - 1) / 2) === t.slice((t.length + 1) / 2)) t = t.slice(0, (t.length - 1) / 2); return t; };
+async function buildTitles(ed) {
+  const B = S[fcK(ed)]; if (!B || !B.map) return;
+  const nums = Object.keys(B.map), ck = 'titles' + ed;
+  try { const c = await idbGet(ck); if (c && c.count === nums.length && c.t) { S.titles[ed] = c.t; S.titleIdx = null; return; } } catch (e) {}
+  const out = {}, byPage = {};
+  for (let k = 0; k < nums.length; k++) {
+    const n = nums[k], p = B.map[n];
+    try {
+      if (!byPage[p]) { const pg = await B.doc.getPage(p), H = pg.getViewport({ scale: 1 }).height; byPage[p] = (await pg.getTextContent()).items.map(i => ({ s: i.str.trim(), x: i.transform[4], y: H - i.transform[5], h: i.height })).filter(i => i.s); }
+      const it = byPage[p], num = it.find(i => i.s === n && i.h >= 20);
+      const t = num ? cleanTitle(it.filter(i => i !== num && i.h >= 15 && Math.abs(i.y - num.y) < 14 && !/^\d+$/.test(i.s)).sort((a, b) => a.x - b.x).map(i => i.s).join(' ')) : '';
+      if (t) out[n] = t;
+    } catch (e) {}
+    if (k % 25 === 24) { await new Promise(r => setTimeout(r, 0)); }
+    if (k % 100 === 99) { const ks = Object.keys(byPage); if (ks.length > 120) ks.slice(0, 80).forEach(x => delete byPage[x]); }
+  }
+  S.titles[ed] = out; S.titleIdx = null;
+  try { await idbPut(ck, { count: nums.length, t: out }); } catch (e) {}
+}
+function titleIndex() {
+  if (S.titleIdx) return S.titleIdx;
+  const L = [], seen = new Set();
+  const push = (ed, n, t) => { const k = ed + ':' + n; if (!t || seen.has(k)) return; seen.add(k); L.push({ ed, n: String(n), t, nt: norm(t).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim() }); };
+  ['4', '3'].forEach(ed => Object.entries(S.titles[ed] || {}).forEach(([n, t]) => push(ed, n, t)));
+  const scan = arr => (arr || []).forEach(sg => { if (sg.r && sg.r.FC4) push('4', sg.r.FC4, sg.t); else if (sg.r && sg.r.FC3) push('3', sg.r.FC3, sg.t); });
+  Object.values(S.celCache || {}).forEach(c => (c.sections || []).forEach(sec => !sec.lec && scan(sec.songs)));
+  if (S.songIdx) scan(S.songIdx);
+  return (S.titleIdx = L);
+}
+function searchTitles(q) {
+  const nq = norm(q).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim(); if (nq.length < 3) return [];
+  const ws = nq.split(' ');
+  return titleIndex().filter(e => ws.every(w => e.nt.includes(w))).map(e => ({ e, sc: (e.nt.startsWith(nq) ? 0 : (' ' + e.nt).includes(' ' + ws[0]) ? 1 : 2) * 10 + (e.ed === '4' ? 0 : 1) })).sort((a, b) => a.sc - b.sc || a.e.t.length - b.e.t.length).slice(0, 8).map(x => x.e);
+}
+function showTitleSug(form) {
+  const key = form.dataset.add, box = document.querySelector('.tsug[data-for="' + key + '"]'); if (!box) return;
+  const q = (form.querySelector('input:not([type=file])').value || '').trim();
+  if (/^(fc\s*[34]\s*)?#?\s*\d*$/i.test(q) || q.length < 3) { box.innerHTML = ''; return; }
+  const res = searchTitles(q);
+  const loading = (S.fc && !S.titles['4']) || (S.fc3 && !S.titles['3']);
+  box.innerHTML = res.length ? '<p class="tsh">Sugerencias</p>' + res.map(e => '<button type="button" class="npb" data-ts="' + e.ed + '|' + esc(e.n) + '"><b>FC' + e.ed + ' ' + esc(e.n) + '</b><span>' + esc(e.t) + '</span></button>').join('') :
+    '<p class="msg">' + (loading ? 'Preparando la lista de títulos de Flor y Canto…' : 'No encontré ese título en Flor y Canto. Toca Enter para agregarlo como lo escribiste.') + '</p>';
+  box.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => { const [ed, n] = b.dataset.ts.split('|'); const e = res.find(x => x.ed === ed && x.n === n); addNumChoice(key, { ed, n, t: e ? e.t : '', exists: true }); });
+}
+
+/* ---------- buscar un número en Flor y Canto ---------- */
+const numTitleCache = {};
+async function numTitle(ed, n) {
+  const ck = ed + ':' + n; if (numTitleCache[ck]) return numTitleCache[ck];
+  const key = ed === '3' ? 'FC3' : 'FC4';
+  let t = '';
+  const scan = arr => (arr || []).some(sg => { if (sg.r && String(sg.r[key]) === String(n)) { t = sg.t; return true; } return false; });
+  if (S.cur) (S.cur.sections || []).some(sec => scan(sec.songs));
+  if (!t && S.songIdx) scan(S.songIdx);
+  if (!t) Object.values(S.celCache || {}).some(c => (c.sections || []).some(sec => scan(sec.songs)));
+  const B = S[fcK(ed)];
+  let exists = null;
+  if (B && B.map) {
+    exists = !!B.map[n];
+    if (exists && !t) {
+      try {
+        const pg = await B.doc.getPage(B.map[n]), H = pg.getViewport({ scale: 1 }).height, tc = await pg.getTextContent();
+        const it = tc.items.map(i => ({ s: i.str.trim(), x: i.transform[4], y: H - i.transform[5], h: i.height })).filter(i => i.s);
+        const num = it.find(i => i.s === String(n) && i.h >= 20);
+        if (num) t = it.filter(i => i !== num && i.h >= 15 && Math.abs(i.y - num.y) < 14 && !/^\d+$/.test(i.s)).sort((a, b) => a.x - b.x).map(i => i.s).join(' ').replace(/\s+/g, ' ').trim();
+      } catch (e) {}
+    }
+  }
+  return (numTitleCache[ck] = { ed, n: String(n), t, exists });
+}
+async function numberPick(key, n, forced) {
+  if (forced) { const o = await numTitle(forced, n); addNumChoice(key, o); return; }
+  const [a, b] = await Promise.all([numTitle('4', n), numTitle('3', n)]);
+  S.numPick = { key, n: String(n), opts: [a, b].filter(o => o.exists !== false) };
+  keepScroll(render);
+}
+function addNumChoice(key, o) {
+  const r = S.rows.find(x => x.key === key) || { key };
+  const ch = { t: o.t || ((o.ed === '3' ? 'Flor y Canto 3 · ' : 'Flor y Canto 4 · ') + o.n), a: '', n: o.ed === '3' ? '' : o.n, f3: o.ed === '3' ? o.n : '', o: '', rya: '', c: 1 };
+  S.sel.rows[key] = (isSingle(r) ? [] : eff(r)).concat([ch]); S.numPick = null; changed();
+  toast((o.ed === '3' ? 'FC3 ' : 'FC4 ') + o.n + (o.t ? ' · ' + o.t : '') + ' agregado');
+}
+function numPickHTML(r) {
+  const P = S.numPick; if (!P || P.key !== r.key) return '';
+  const opt = o => '<button class="npb" data-np="' + o.ed + '"><b>FC' + o.ed + ' ' + esc(o.n) + '</b><span>' + esc(o.t || (o.exists ? 'Título no encontrado' : 'Abre el libro en Biblioteca para ver el título')) + '</span></button>';
+  return '<div class="numpick" role="group" aria-label="Escoger libro"><p>¿Cuál canto número ' + esc(P.n) + '?</p>' + (P.opts.length ? P.opts.map(opt).join('') : '<p class="msg">Ese número no está en Flor y Canto 4 ni en Flor y Canto 3.</p>') + '<button class="lnk" data-npx>Cancelar</button></div>';
+}
 function secLabel(n) { return titleCase(String(n).replace(/^\d+\.\s*/, '').replace(/^CANTO DE /i, '').replace(/^PREPARACI[ÓO]N DE LAS /i, '').replace(/ y ACLAMACI[ÓO]N.*$/i, '').replace(/\(.*?\)/g, '').trim()); }
 const MODOS = [
   ['claro', 'Modo claro', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>'],
@@ -1441,7 +1537,7 @@ function rowHTML(r) {
     if (!ed && !chosen.length && !(r.kind === 'ord' && S.sel.misa) && !r.cite) v += '<div class="ph">—</div>';
   }
   const canAtt = (r.kind === 'song' && (!r.lec || r.lec === 'aclamacion')) || !!r.slot;
-  if (ed) v += '<form class="add" data-add="' + esc(r.key) + '"><input placeholder="' + (r.lec === 'aclamacion' ? 'Otra cita, o el Aleluya cantado (título y número)…' : r.lec ? 'Escribir otra cita…' : r.kind === 'read' ? 'Lector o nota' : (r.kind === 'song' || r.slot) ? 'Escribir otro canto (título y número)…' : 'Escribir…') + '" aria-label="Escribir en ' + esc(r.label) + '" autocomplete="off">' + (canAtt ? '<label class="btn sm att" title="Subir un PDF o una foto (partitura, hoja con acordes o letra)">' + ico('clip') + '<span>Subir</span><input type="file" class="vh" accept="application/pdf,image/*" data-att="' + esc(r.key) + '"></label>' : '') + '</form>' + (canAtt ? '<p class="atth">Escribe el nombre y toca «Subir» para agregar un PDF o una foto: partitura, hoja con acordes o letra.</p>' : '');
+  if (ed) v += '<form class="add" data-add="' + esc(r.key) + '"><input placeholder="' + (r.lec === 'aclamacion' ? 'Otra cita, o el Aleluya cantado (título y número)…' : r.lec ? 'Escribir otra cita…' : r.kind === 'read' ? 'Lector o nota' : (r.kind === 'song' || r.slot) ? 'Escribir otro canto (título y número)…' : 'Escribir…') + '" aria-label="Escribir en ' + esc(r.label) + '" autocomplete="off">' + (canAtt ? '<label class="btn sm att" title="Subir un PDF o una foto (partitura, hoja con acordes o letra)">' + ico('clip') + '<span>Subir</span><input type="file" class="vh" accept="application/pdf,image/*" data-att="' + esc(r.key) + '"></label>' : '') + '</form>' + (canAtt ? '<p class="atth">Escribe el número (por ejemplo 297) o parte del título para buscarlo en Flor y Canto. Para agregar un PDF o una foto, escribe el nombre y toca «Subir».</p>' : '') + (canAtt ? '<div class="tsug" data-for="' + esc(r.key) + '"></div>' : '') + numPickHTML(r);
   const big = (r.kind === 'song' && (sec || r.day)) || !!(r.slot && r.all && r.all.length);
   if (big) {
     const open = S.open.has(r.key);
@@ -1555,6 +1651,9 @@ function wire() {
   const mro = $('#m_resOn'); if (mro) mro.onchange = () => { S.sel.resumenOn = mro.checked; changed(); };
   const bra = $('#bResAuto'); if (bra) bra.onclick = () => { S.sel.resumen = ''; changed(); };
   const bai = $('#bAI'); if (bai) bai.onclick = aiWrite;
+  document.querySelectorAll('form[data-add]').forEach(f => { const i = f.querySelector('input:not([type=file])'); if (!i) return; let tm = null; i.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => showTitleSug(f), 180); }); });
+  document.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { const P = S.numPick; if (!P) return; const o = P.opts.find(x => x.ed === b.dataset.np); if (o) addNumChoice(P.key, o); });
+  document.querySelectorAll('[data-npx]').forEach(b => b.onclick = () => { S.numPick = null; keepScroll(render); });
   if (S.resOpen && S.aiOk === undefined) { S.aiOk = false; aiMode().then(m => { S.aiOk = !!m; if (m) keepScroll(render); }); }
   document.querySelectorAll('#bExqNew').forEach(b => b.onclick = () => exqDialog(false));
   const bxe = $('#bExqEd'); if (bxe) bxe.onclick = () => exqDialog(true);
@@ -1596,6 +1695,8 @@ function wire() {
   document.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { S.more = S.more === b.dataset.more ? null : b.dataset.more; keepScroll(render); });
   document.querySelectorAll('form[data-add]').forEach(f => f.onsubmit = e => {
     e.preventDefault(); const inp = f.querySelector('input'); const t = inp.value.trim(); if (!t) return;
+    const only = t.match(/^(?:fc\s*([34])\s*)?#?\s*(\d{1,4})$/i);
+    if (only && !(S.rows.find(x => x.key === f.dataset.add) || {}).lec) { inp.value = ''; numberPick(f.dataset.add, only[2], only[1] || ''); return; }
     const m = t.match(/^(.*?)[\s,–-]*(FC[34]\s*)?#?(\d{1,4})$/i);
     const is3 = m && /3/.test(m[2] || '');
     const ch = m && m[1].trim() ? { t: m[1].trim(), a: '', n: is3 ? '' : m[3], f3: is3 ? m[3] : '', o: '', rya: '', c: 1 } : { t, a: '', n: '', o: '', rya: '', c: 1 };
@@ -1961,6 +2062,7 @@ async function loadFc(file, persist, ed) {
     }
     if (Object.keys(map).length < 50) throw new Error('No encontré el índice de números en este PDF');
     S[K] = { doc, map };
+    buildTitles(ed);
     if (persist) toast('Flor y Canto ' + (ed === '3' ? '3' : '4') + ' listo: ' + Object.keys(map).length + ' cantos');
   } catch (e) { console.error(e); S[K + 'Err'] = (e && e.message) || String(e); toast('No se pudo leer Flor y Canto: ' + S[K + 'Err']); }
   S[K + 'Loading'] = false; keepScroll(render);
