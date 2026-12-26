@@ -166,6 +166,9 @@ label.f input{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1p
 .vwb{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 6px calc(env(safe-area-inset-bottom,0px) + 6px)}
 .vwb img{max-width:100%;max-height:100%;object-fit:contain;display:block;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.18)}
 .vwb canvas{max-width:100%;max-height:100%;width:auto;height:auto;display:block;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.vwzh{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 64px);transform:translateX(-50%);background:rgba(24,22,26,.85);color:#fff;font-size:13px;padding:7px 12px;border-radius:99px;pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;animation:vwzh 3.5s forwards}
+@keyframes vwzh{0%,80%{opacity:1}100%{opacity:0}}
+.vwb.zoomed{cursor:grab}
 .vwp{position:relative;flex:0 0 auto;box-shadow:0 1px 6px rgba(0,0,0,.18);background:#fff}
 .vwp>canvas,.vwp>img{max-width:none;max-height:none;box-shadow:none}
 .vwp .vwo{position:absolute;inset:0;width:100%;height:100%;background:transparent;pointer-events:none;box-shadow:none}
@@ -2304,6 +2307,53 @@ function annPad(wrap, pw, ph, key, ann) {
   ann.pads.push(pad);
   return pad;
 }
+/* zoom con dos dedos en la partitura (y doble toque) */
+function zoomable(box, wrap, ann, hires) {
+  let z = 1, tx = 0, ty = 0, pinch = null, pan = null, lastTap = 0, hiT = null;
+  box.style.position = 'relative'; box.style.touchAction = 'pan-x'; box.style.overflow = 'hidden';
+  wrap.style.transformOrigin = '0 0'; wrap.style.willChange = 'transform';
+  const clamp = () => {
+    const bw = box.clientWidth, bh = box.clientHeight, w = wrap.offsetWidth * z, h = wrap.offsetHeight * z, ol = wrap.offsetLeft, ot = wrap.offsetTop;
+    tx = w > bw ? Math.min(-ol, Math.max(bw - w - ol, tx)) : (bw - w) / 2 - ol;
+    ty = h > bh ? Math.min(-ot, Math.max(bh - h - ot, ty)) : (bh - h) / 2 - ot;
+  };
+  const apply = () => {
+    if (z <= 1.01) { z = 1; tx = 0; ty = 0; } else clamp();
+    wrap.style.transform = z === 1 ? '' : 'translate(' + tx + 'px,' + ty + 'px) scale(' + z + ')';
+    box.style.touchAction = z > 1 ? 'none' : 'pan-x'; box.classList.toggle('zoomed', z > 1);
+    if (hires) { clearTimeout(hiT); hiT = setTimeout(() => hires(z), 250); }
+  };
+  const origin = () => { const r = box.getBoundingClientRect(); return [r.left + wrap.offsetLeft, r.top + wrap.offsetTop]; };
+  const zoomAt = (nz, mx, my) => { const [ox, oy] = origin(); const cx = (mx - ox - tx) / z, cy = (my - oy - ty) / z; z = Math.max(1, Math.min(5, nz)); tx = mx - ox - z * cx; ty = my - oy - z * cy; apply(); };
+  const mid = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  box.addEventListener('touchstart', e => {
+    if (ann.on) return;
+    if (e.touches.length === 2) { pan = null; pinch = { d: dist(e.touches), z, m: mid(e.touches) }; e.preventDefault(); }
+    else if (e.touches.length === 1) {
+      const t = e.touches[0], now = Date.now();
+      if (now - lastTap < 300) { e.preventDefault(); zoomAt(z > 1 ? 1 : 2.5, t.clientX, t.clientY); lastTap = 0; return; }
+      lastTap = now;
+      if (z > 1) pan = { x: t.clientX, y: t.clientY };
+    }
+  }, { passive: false });
+  box.addEventListener('touchmove', e => {
+    if (ann.on) return;
+    if (pinch && e.touches.length === 2) {
+      e.preventDefault();
+      const m = mid(e.touches), nz = pinch.z * dist(e.touches) / pinch.d;
+      tx += m[0] - pinch.m[0]; ty += m[1] - pinch.m[1]; pinch.m = m;
+      zoomAt(nz, m[0], m[1]); lastTap = 0;
+    } else if (pan && e.touches.length === 1 && z > 1) {
+      e.preventDefault(); const t = e.touches[0];
+      tx += t.clientX - pan.x; ty += t.clientY - pan.y; pan = { x: t.clientX, y: t.clientY }; apply(); lastTap = 0;
+    }
+  }, { passive: false });
+  box.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; if (!e.touches.length) pan = null; else if (z > 1) pan = { x: e.touches[0].clientX, y: e.touches[0].clientY }; });
+  box.addEventListener('wheel', e => { if (!e.ctrlKey || ann.on) return; e.preventDefault(); zoomAt(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
+  box.addEventListener('dblclick', e => { if (ann.on) return; zoomAt(z > 1 ? 1 : 2.5, e.clientX, e.clientY); });
+  return { reset() { z = 1; apply(); }, get z() { return z; } };
+}
 function viewer(title) {
   const el = document.createElement('div'); el.className = 'vw'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
   el.innerHTML = '<div class="vwh"><strong></strong><span class="vwc"></span>' + (S.canEdit ? '<button class="vwn" aria-pressed="false">✎ Anotar</button>' : '') + '<button class="vwx" aria-label="Cerrar">Cerrar</button></div>' +
@@ -2323,6 +2373,7 @@ function viewer(title) {
   el.querySelector('.vwx').onclick = close; el.querySelector('.prev').onclick = () => go(-1); el.querySelector('.next').onclick = () => go(1);
   const hint = el.querySelector('.vwhint');
   const setHint = () => { hint.textContent = ann.penSeen ? 'Lápiz: escribe · Dedo: pasa la página' : 'Escribe con el dedo o el lápiz · ‹ › para pasar la página'; };
+  const zh = document.createElement('div'); zh.className = 'vwzh'; zh.textContent = 'Pellizca con dos dedos o toca dos veces para acercar'; el.appendChild(zh); setTimeout(() => zh.remove(), 3500);
   const nb = el.querySelector('.vwn');
   if (nb) nb.onclick = () => { ann.on = !ann.on; nb.setAttribute('aria-pressed', ann.on); nb.textContent = ann.on ? 'Listo' : '✎ Anotar'; el.classList.toggle('anno', ann.on); setHint(); if (!ann.on) ann.pads.forEach(pd => pd.flush()); };
   el.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { ann.tool = b.dataset.tool; el.querySelectorAll('[data-tool]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
@@ -2331,7 +2382,8 @@ function viewer(title) {
   const clb = el.querySelector('[data-act=clear]'); let clT = null;
   clb.onclick = () => { const pd = curPad(); if (!pd || !pd.count()) return; if (!clT) { clb.textContent = '¿Seguro? Toca otra vez'; clT = setTimeout(() => { clT = null; clb.textContent = 'Borrar página'; }, 3000); return; } clearTimeout(clT); clT = null; clb.textContent = 'Borrar página'; pd.clear(); };
   ann.go = go;
-  track.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
+  let lastPg = 0;
+  track.addEventListener('scroll', () => requestAnimationFrame(() => { upd(); const i = cur(); if (i !== lastPg) { const o = slides[lastPg]; if (o && o._zoom && o._zoom.z > 1) o._zoom.reset(); lastPg = i; } }), { passive: true });
   const obs = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && en.target._draw) { const f = en.target._draw; en.target._draw = null; f(); } }), { root: track, rootMargin: '0px 100% 0px 100%' });
   try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {}
   return {
@@ -2350,6 +2402,7 @@ function viewer(title) {
           const wrap = document.createElement('div'); wrap.className = 'vwp'; wrap.style.width = dw + 'px'; wrap.style.height = dh + 'px';
           im.style.width = dw + 'px'; im.style.height = dh + 'px'; box.innerHTML = ''; wrap.appendChild(im); box.appendChild(wrap);
           const r = Math.min(3, devicePixelRatio || 1); sl._pad = annPad(wrap, Math.floor(dw * r), Math.floor(dh * r), s.key, ann);
+          sl._zoom = zoomable(box, wrap, ann, null);
         };
       }
       else {
@@ -2372,6 +2425,22 @@ function viewer(title) {
             const wrap = document.createElement('div'); wrap.className = 'vwp'; wrap.style.width = dw + 'px'; wrap.style.height = dh + 'px';
             cv.style.width = dw + 'px'; cv.style.height = dh + 'px'; wrap.appendChild(cv); box.appendChild(wrap);
             if (s.key) sl._pad = annPad(wrap, cv.width, cv.height, s.key, ann);
+            let curSc = sc, busy = false;
+            const hires = async zz => {
+              const want = Math.min(10, sc * zz), maxPx = 14e6;
+              const ns = Math.min(want, Math.sqrt(maxPx / (cw * ch)));
+              if (busy || ns <= curSc * 1.15) return; busy = true;
+              try {
+                const vp2 = c.pg.getViewport({ scale: ns });
+                const o2 = document.createElement('canvas'); o2.width = Math.floor(vp2.width); o2.height = Math.floor(vp2.height);
+                await c.pg.render({ canvasContext: o2.getContext('2d'), viewport: vp2 }).promise;
+                cv.width = Math.floor(cw * ns); cv.height = Math.floor(ch * ns);
+                const g2 = cv.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, cv.width, cv.height);
+                g2.drawImage(o2, Math.floor(c.left * ns), Math.floor(c.top * ns), cv.width, cv.height, 0, 0, cv.width, cv.height);
+                curSc = ns;
+              } catch (e) {} finally { busy = false; }
+            };
+            sl._zoom = zoomable(box, wrap, ann, hires);
           } catch (e) { box.innerHTML = ''; const p = document.createElement('p'); p.className = 'vwm'; p.textContent = 'No se pudo mostrar esta página.'; box.appendChild(p); }
         };
       }
