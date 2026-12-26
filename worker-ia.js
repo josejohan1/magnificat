@@ -34,12 +34,12 @@ export default {
     if (d.accion === 'youtube') {
       if (!env.YOUTUBE_API_KEY) return json({ error: 'Falta YOUTUBE_API_KEY en el servidor.' }, 501);
       const q = cut(d.q, 160).trim(); if (!q) return json({ error: 'Falta el título' }, 400);
-      const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=3&relevanceLanguage=es&q=' + encodeURIComponent(q) + '&key=' + env.YOUTUBE_API_KEY;
+      const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&relevanceLanguage=es&q=' + encodeURIComponent(q) + '&key=' + env.YOUTUBE_API_KEY;
       const yr = await fetch(u); const yj = await yr.json().catch(() => ({}));
       if (!yr.ok) return json({ error: 'YouTube respondió ' + yr.status, detalle: JSON.stringify(yj).slice(0, 300) }, 502);
-      const it = (yj.items || []).find(x => x.id && x.id.videoId);
-      if (!it) return json({ id: '' });
-      return json({ id: it.id.videoId, title: it.snippet && it.snippet.title || '', channel: it.snippet && it.snippet.channelTitle || '' });
+      const items = (yj.items || []).filter(x => x.id && x.id.videoId).map(x => ({ id: x.id.videoId, title: (x.snippet && x.snippet.title) || '', channel: (x.snippet && x.snippet.channelTitle) || '' }));
+      if (!items.length) return json({ id: '', items: [] });
+      return json({ id: items[0].id, title: items[0].title, channel: items[0].channel, items });
     }
 
     // Saludo inicial

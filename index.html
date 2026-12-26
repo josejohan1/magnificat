@@ -196,6 +196,8 @@ label.f input{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1p
 .eqv{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
 .eqc{display:flex;gap:10px;justify-content:space-between;align-items:baseline}
 .eqc b{font-size:16px;font-weight:600}
+.eqc>span{display:flex;flex-direction:column;gap:2px}
+.eqyt{font-size:13px;font-weight:600;color:#c4302b;text-decoration:none}
 .eqc i{font-style:normal;font-weight:800;font-size:15px;white-space:nowrap;color:#1d1b20}
 @media (max-width:520px){.eqr{flex-direction:column;gap:2px}.eql{flex:none;font-size:13px}.eqs p{font-size:17px}.eqh h2{font-size:22px}}
 .sal textarea{width:100%;font:inherit;font-size:15.5px;line-height:1.45;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
@@ -1216,21 +1218,64 @@ async function aiSaludo() {
 }
 /* ---------- ▶ Escuchar en YouTube ---------- */
 S.ytv = {};
-function ytKeyOf(ch) { return (slugK(ch.t + ' ' + (ch.a || '')).replace(/ /g, '-') || 'x').slice(0, 90); }
-function ytQuery(ch) { return [ch.t, ch.a, ch.n ? 'Flor y Canto' : ''].filter(Boolean).join(' '); }
+const YTSTOP = new Set('de la el los las lo y e en a mi tu su sus del al que con por para un una o oh se me te nos es'.split(' '));
+function ytTok(s) { return slugK(String(s || '').replace(/&#39;|&quot;|&amp;/g, ' ')).split(' ').filter(w => w.length > 1 && !YTSTOP.has(w)); }
+function ytParts(ch) {
+  const m = /^salmo\s+(\d+)\s*[:.,-]?\s*(.*)$/i.exec(ch.t || '');
+  if (m) { const ref = m[2].replace(/[.:;"“”]+$/g, '').trim(); return { q: 'Salmo ' + m[1] + (ref ? ' "' + ref + '"' : '') + (ch.a ? ' ' + ch.a : ''), core: ref || ('Salmo ' + m[1]), extra: '' }; }
+  return { q: '"' + ch.t + '"' + (ch.a ? ' ' + ch.a : ''), core: ch.t, extra: ch.a || '' };
+}
+function ytMatch(ch, title) {
+  const p = ytParts(ch), tt = new Set(ytTok(title)), c = ytTok(p.core);
+  if (!c.length) return 0;
+  const cov = c.filter(w => tt.has(w)).length / c.length;
+  if (cov < (c.length <= 3 ? 1 : 0.6)) return 0;
+  let sc = cov; const ex = ytTok(p.extra);
+  if (ex.length) { const ec = ex.filter(w => tt.has(w)).length / ex.length; if (c.length <= 2 && ec === 0) return 0; sc += ec * 0.5; }
+  return sc;
+}
+function ytKeyOf(ch) { return ('v2-' + slugK(ch.t + ' ' + (ch.a || '')).replace(/ /g, '-') || 'x').slice(0, 96); }
+function ytQuery(ch) { return ytParts(ch).q; }
 function ytHref(ch) { const v = S.ytv[ytKeyOf(ch)]; return v && v.id ? 'https://www.youtube.com/watch?v=' + v.id : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ytQuery(ch)); }
+function ytIsAclam(r) { return !!r && (r.lec === 'aclamacion' || /^aclamacion antes/.test(norm(r.label))); }
+function ytRow(r) { return !r.head && r.kind !== 'note' && (r.kind === 'song' || !!r.slot); }
+function ytLinkFor(r, ch) {
+  if (r.day && ytSaved(r)) return ytSaved(r);
+  if (ytIsAclam(r)) return ytSearch(r);
+  if (ch.lec) return '';
+  return ytHref(ch);
+}
+function ytServerOk() { return !!(window.MAGNIFICAT_AI_URL && window.magnificatAuth && window.magnificatAuth.user()); }
+async function ytResolve(ch) {
+  const k = ytKeyOf(ch);
+  if (S.ytv[k]) return S.ytv[k];
+  if (!ytServerOk()) return null;
+  const j = await aiServer({ accion: 'youtube', q: ytQuery(ch) });
+  const list = Array.isArray(j.items) && j.items.length ? j.items : (j.id ? [{ id: j.id, title: j.title || '' }] : []);
+  let best = null, bs = 0;
+  list.forEach(it => { const sc = ytMatch(ch, it.title); if (sc > bs) { bs = sc; best = it; } });
+  S.ytv[k] = best ? { id: best.id, t: best.title || '' } : { id: '', t: '' };
+  return S.ytv[k];
+}
+async function ytPrefetch(note) {
+  if (!S.cur || !ytServerOk()) return;
+  const todo = [];
+  S.rows.forEach(r => { if (!ytRow(r) || ytIsAclam(r)) return; if (r.day && ytSaved(r)) return; eff(r).forEach(ch => { if (ch.t && !ch.lec && !S.ytv[ytKeyOf(ch)] && !todo.some(x => ytKeyOf(x) === ytKeyOf(ch))) todo.push(ch); }); });
+  if (!todo.length) return;
+  if (note) toast('Buscando enlaces de YouTube…');
+  let any = false;
+  for (const ch of todo) { try { await ytResolve(ch); any = true; } catch (e) { break; } }
+  if (any && S.db) S.db.doc('ytv/index').set({ m: S.ytv }).catch(() => {});
+}
 async function ytOpen(a, ch) {
   const k = ytKeyOf(ch);
-  if ((S.ytv[k] && S.ytv[k].id) || !window.MAGNIFICAT_AI_URL || !(window.magnificatAuth && window.magnificatAuth.user())) return true;
+  if (S.ytv[k] || !ytServerOk()) return true;
   const w = window.open('', '_blank');
-  try {
-    const j = await aiServer({ accion: 'youtube', q: ytQuery(ch) });
-    if (j.id) { S.ytv[k] = { id: j.id, t: j.title || '' }; if (S.db) S.db.doc('ytv/index').set({ m: S.ytv }).catch(() => {}); }
-  } catch (e) { toast((e && e.message) || 'No se pudo buscar el video'); }
+  try { await ytResolve(ch); if (S.db) S.db.doc('ytv/index').set({ m: S.ytv }).catch(() => {}); }
+  catch (e) { toast((e && e.message) || 'No se pudo buscar el video'); }
   const url = ytHref(ch);
   if (w) w.location.href = url; else { a.href = url; toast('Toca otra vez ▶ Escuchar'); }
   document.querySelectorAll('a[data-yk="' + k + '"]').forEach(x => { x.href = url; });
-  return false;
 }
 async function aiReflexion(c) {
   const d = aiPayload(c);
@@ -1511,7 +1556,7 @@ function body(c) {
     '<div class="selh"><h2>Selección Musical</h2><span>' + nsel + ' de ' + nsong + ' seleccionados</span></div><div class="pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
     meta + '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' + saveBarHTML() +
     '<button class="btn gold wide" id="bPdf">' + ico('book') + 'Descargar esquema (PDF)</button>' +
-    '<div class="acts2"><button class="btn" id="bAllSc">Ver partituras en orden</button><button class="btn" id="bTxt">Copiar texto</button><button class="btn" id="bYtAll">▶ Enlaces de YouTube</button>' + (S.canEdit ? '<button class="btn copyb" id="bCopy">Copiar a otra Misa…</button>' : '') + '</div>' +
+    '<div class="acts2"><button class="btn" id="bAllSc">Ver partituras en orden</button><button class="btn" id="bTxt">Copiar texto</button>' + (S.canEdit ? '<button class="btn copyb" id="bCopy">Copiar a otra Misa…</button>' : '') + '</div>' +
     '<div class="foot"><button class="lnk" id="bExpand">' + (S.open.size ? 'Cerrar todo' : 'Abrir todo') + '</button></div>' + reads + '</main>';
 }
 function saveBarHTML() {
@@ -1526,6 +1571,7 @@ async function saveToHist() {
   const now = Date.now(); S.sel.savedAt = now; S.sel.at = now;
   clearTimeout(S.saveT); await save();
   toast('Guardada en Mis Misas'); keepScroll(render);
+  ytPrefetch(false);
 }
 function optHTML(r, ch, extra) {
   const on = eff(r).some(x => songKey(x) === songKey(ch));
@@ -1768,7 +1814,6 @@ function wire() {
   const bsa = $('#bSalAuto'); if (bsa) bsa.onclick = () => { S.sel.saludo = ''; changed(); };
   const bp = $('#bPdf'); if (bp) bp.onclick = exportPDF;
   const bt = $('#bTxt'); if (bt) bt.onclick = copyText;
-  const bya = $('#bYtAll'); if (bya) bya.onclick = ytShareAll;
   const bsn = $('#bSyncN'); if (bsn) bsn.onclick = () => { S.tab = 'biblio'; render(); scrollTo(0, 0); };
   document.querySelectorAll('[data-ff]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const o = JSON.parse(b.dataset.ff); showOwn(o.f, o.t); });
   document.querySelectorAll('input[data-att]').forEach(inp => inp.onchange = async () => {
@@ -2451,7 +2496,7 @@ function esquemaSlideHTML() {
     if (r.kind === 'note') return;
     const chs = eff(r); if (!chs.length) return;
     if (pendingHead) { list += '<h4>' + esc(titleCase(pendingHead.toLowerCase())) + '</h4>'; pendingHead = ''; }
-    list += '<div class="eqr"><span class="eql">' + esc(r.label) + '</span><span class="eqv">' + chs.map(ch => '<span class="eqc"><b>' + esc(ch.t) + '</b>' + (choiceNum(ch) ? '<i>' + esc(choiceNum(ch)) + '</i>' : '') + '</span>').join('') + '</span></div>';
+    list += '<div class="eqr"><span class="eql">' + esc(r.label) + '</span><span class="eqv">' + chs.map(ch => { const u = ytRow(r) ? ytLinkFor(r, ch) : ''; return '<span class="eqc"><span><b>' + esc(ch.t) + '</b>' + (u ? '<a class="eqyt" href="' + esc(u) + '" target="_blank" rel="noopener">▶ Escuchar en YouTube</a>' : '') + '</span>' + (choiceNum(ch) ? '<i>' + esc(choiceNum(ch)) + '</i>' : '') + '</span>'; }).join('') + '</span></div>';
   });
   return '<div class="eqp" style="--sc:' + se.color + '"><div class="eqh"><small>Esquema de la celebración</small><h2>' + esc(h.title) + '</h2><p>' + meta.map(esc).join(' · ') + '</p></div>' +
     '<div class="eqs"><small>Saludo inicial</small><p>' + esc(S.sel.saludo || autoSaludo()).replace(/\n/g, '<br>') + '</p></div>' +
@@ -2461,6 +2506,7 @@ function esquemaSlideHTML() {
 async function showAllScores() {
   const items = [];
   S.rows.forEach(r => { if (r.head || r.kind === 'note') return; eff(r).forEach(ch => { if (ch.file || ch.n || ch.f3 || ch.rya) items.push({ r, ch }); }); });
+  await Promise.race([ytPrefetch(false), new Promise(ok => setTimeout(ok, 6000))]);
   const v = viewer('Partituras en orden · ' + celHeading().title);
   v.add({ caption: 'Esquema y saludo inicial', html: esquemaSlideHTML() });
   for (const { r, ch } of items) {
@@ -2500,7 +2546,7 @@ function plainText() {
     const v = rowValue(r);
     if (r.kind === 'read' && r.cite) v.unshift(r.cite);
     if (v.length) t += '• ' + r.label + ': ' + v.join('; ') + '\n';
-    if (r.day && ytSaved(r)) t += '  ▶ ' + ytSaved(r) + '\n';
+    if (ytRow(r)) eff(r).forEach(ch => { const u = ytLinkFor(r, ch); if (u) t += '  ▶ ' + (eff(r).length > 1 ? ch.t + ': ' : '') + u + '\n'; });
   });
   return t.replace(/\n_[^\n]*_\n(?=\n|$)/g, '\n').trim() + '\n\nFC4 = Flor y Canto, 4ª edición' + (S.rows.some(r => eff(r).some(ch => ch.f3)) ? '\nFC3 = Flor y Canto, 3ª edición' : '');
 }
@@ -2583,53 +2629,8 @@ async function doCopy(id, mode, src) {
   if (S.cur && S.cur.id === id && !S.dirty) { S.sel = Object.assign(emptySel(), JSON.parse(JSON.stringify(t))); computeDays(); }
   return n;
 }
-async function ytResolve(ch) {
-  const k = ytKeyOf(ch);
-  if (S.ytv[k] && S.ytv[k].id) return 'https://youtu.be/' + S.ytv[k].id;
-  if (window.MAGNIFICAT_AI_URL && window.magnificatAuth && window.magnificatAuth.user()) {
-    try { const j = await aiServer({ accion: 'youtube', q: ytQuery(ch) }); if (j.id) { S.ytv[k] = { id: j.id, t: j.title || '' }; return 'https://youtu.be/' + j.id; } } catch (e) { S.ytErr = (e && e.message) || ''; }
-  }
-  return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ytQuery(ch));
-}
-async function ytLinksText(onp) {
-  const c = S.cur, h = celHeading();
-  const items = [];
-  S.rows.forEach(r => { if (r.head || r.kind === 'note' || r.lec) return; eff(r).forEach(ch => { if (ch.t && !ch.file) items.push({ r, ch }); }); });
-  let t = '🎵 *' + h.title + '*\n' + h.line + (S.sel.hora ? ' · ' + S.sel.hora : '') + '\n';
-  let n = 0, found = 0;
-  for (const { r, ch } of items) {
-    n++; if (onp) onp(n, items.length);
-    let url;
-    if (r.day) url = ytSaved(r) || ytSearch(r);
-    else { url = await ytResolve(ch); }
-    if (/youtu\.be\/|watch\?v=/.test(url)) found++;
-    const num = choiceNum(ch);
-    t += '\n*' + rowLabel(r) + ':* ' + ch.t + (num ? ' (' + num + ')' : '') + '\n' + url + '\n';
-  }
-  if (S.db && found) S.db.doc('ytv/index').set({ m: S.ytv }).catch(() => {});
-  return { text: t, n: items.length, found };
-}
-async function ytShareAll() {
-  if (!S.cur || S.ytBusy) return;
-  S.ytBusy = true; S.ytErr = '';
-  const m = document.createElement('div'); m.className = 'modal';
-  m.innerHTML = '<div class="mbox" style="max-width:600px"><div class="mhead"><strong>Enlaces de YouTube</strong><button class="btn" id="mx">Cerrar</button></div><div style="padding:14px"><p class="msg" id="ytp">Buscando los videos…</p><textarea style="width:100%;height:46vh;font:inherit;font-size:14.5px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)" readonly></textarea><div class="row3" style="margin-top:10px"><button class="btn gold" id="ytsh" disabled>Compartir</button><button class="btn" id="ytcp" disabled>Copiar</button></div></div></div>';
-  document.body.appendChild(m);
-  m.onclick = ev => { if (ev.target === m || ev.target.id === 'mx') m.remove(); };
-  const ta = m.querySelector('textarea'), pm = m.querySelector('#ytp');
-  try {
-    const r = await ytLinksText((i, n) => { pm.textContent = 'Buscando los videos… ' + i + ' de ' + n; });
-    ta.value = r.text;
-    pm.textContent = !r.n ? 'Todavía no has escogido cantos en esta Misa.' : r.found === r.n ? 'Listo: ' + r.n + ' videos.' : 'Listo. ' + r.found + ' de ' + r.n + ' con video directo; los demás abren la búsqueda de YouTube.' + (S.ytErr ? ' (' + S.ytErr + ')' : '');
-    const sh = m.querySelector('#ytsh'), cp = m.querySelector('#ytcp');
-    sh.disabled = cp.disabled = !r.n;
-    if (!navigator.share) sh.style.display = 'none';
-    sh.onclick = async () => { try { await navigator.share({ title: 'Enlaces de YouTube · ' + celHeading().title, text: r.text }); } catch (e) {} };
-    cp.onclick = async () => { try { await navigator.clipboard.writeText(r.text); toast('Enlaces copiados. Pégalos en WhatsApp.'); } catch (e) { ta.select(); toast('Selecciona y copia el texto'); } };
-  } catch (e) { pm.textContent = 'No se pudo preparar la lista: ' + ((e && e.message) || e); }
-  finally { S.ytBusy = false; }
-}
 async function copyText() {
+  await ytPrefetch(true);
   const t = plainText();
   try { await navigator.clipboard.writeText(t); toast('Texto copiado. Pégalo en WhatsApp o en un correo.'); }
   catch (e) {
@@ -2642,6 +2643,7 @@ async function copyText() {
 }
 async function exportPDF() {
   if (!S.cur) return;
+  await ytPrefetch(true);
   const usesF3 = S.rows.some(r => eff(r).some(ch => ch.f3));
   let bytes;
   try {
@@ -2654,6 +2656,8 @@ async function exportPDF() {
     const W = 612, H = 792, M = 46, LW = 178;
     const hex = getComputedStyle(document.documentElement).getPropertyValue('--season').trim() || '#5b2a86';
     const col = rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
+    const addLink = (pg, x, y, w, h, url) => { const { PDFString } = window.PDFLib; const a = pdf.context.register(pdf.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [x, y, x + w, y + h], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: PDFString.of(url) } })); pg.node.addAnnot(a); };
+    const ytRed = rgb(.77, .19, .17);
     const ink = rgb(.09, .09, .1), mute = rgb(.4, .39, .42), rule = rgb(.85, .84, .87);
     let page, y;
     const wrap = (text, f, size, width) => { const words = safe(text, f).split(' '); const lines = []; let cur = ''; words.forEach(w => { const tt = cur ? cur + ' ' + w : w; if (f.widthOfTextAtSize(tt, size) > width && cur) { lines.push(cur); cur = w; } else cur = tt; }); if (cur) lines.push(cur); return lines.length ? lines : ['']; };
@@ -2688,11 +2692,11 @@ async function exportPDF() {
         // fila de canto: nombre del momento, canto y referencia completa alineada a la derecha
         const chs = eff(r);
         const yr = S.cur && S.cur.libro ? S.cur.libro.split('-')[1] : '';
-        const items = chs.length ? chs.map(ch => ({ t: ch.t, a: ch.a || '', ref: ch.n ? 'FC4 ' + ch.n : ch.f3 ? 'FC3 ' + ch.f3 : ch.rya ? 'Responde y Aclama' + ((ch.ryy || yr) ? ' ' + (ch.ryy || yr) : '') + ' · p. ' + ch.rya : '' }))
+        const items = chs.length ? chs.map(ch => ({ t: ch.t, a: ch.a || '', url: ytLinkFor(r, ch), ref: ch.n ? 'FC4 ' + ch.n : ch.f3 ? 'FC3 ' + ch.f3 : ch.rya ? 'Responde y Aclama' + ((ch.ryy || yr) ? ' ' + (ch.ryy || yr) : '') + ' · p. ' + ch.rya : '' }))
           : (r.kind === 'ord' && !misaSel() && misaName().trim() ? [{ t: misaName().trim(), a: '', ref: '' }] : []);
         const LBW = 150, NW = 150, VX = M + LBW, VW = W - M - NW - 10 - VX;
         const lab = wrap(r.label, B, 10.5, LBW - 12);
-        const blocks = items.map(it => { const tl = wrap(it.t, F, 11, VW); const al = it.a ? wrap(it.a, F, 8.5, VW) : []; return { it, tl, al, h: tl.length * 13.5 + al.length * 10.5 + 5 }; });
+        const blocks = items.map(it => { const tl = wrap(it.t, F, 11, VW); const al = it.a ? wrap(it.a, F, 8.5, VW) : []; return { it, tl, al, h: tl.length * 13.5 + al.length * 10.5 + (it.url ? 12 : 0) + 5 }; });
         const bodyH = Math.max(lab.length * 13, blocks.reduce((a, b) => a + b.h, 0) || 14);
         need(bodyH + 12);
         const y0 = y;
@@ -2703,6 +2707,15 @@ async function exportPDF() {
           const y1 = vy;
           b.tl.forEach(l => { page.drawText(l, { x: VX, y: vy, size: 11, font: F, color: ink }); vy -= 13.5; });
           b.al.forEach(l => { page.drawText(l, { x: VX, y: vy + 2, size: 8.5, font: F, color: mute }); vy -= 10.5; });
+          if (b.it.url) {
+            const ly = vy + 1, lt = 'Escuchar en YouTube', lw = B.widthOfTextAtSize(lt, 8.5);
+            page.drawRectangle({ x: VX, y: ly - 2, width: 11, height: 9, color: ytRed });
+            page.drawSvgPath('M0 0 L0 5 L4.2 2.5 Z', { x: VX + 3.8, y: ly + 5, color: rgb(1, 1, 1) });
+            page.drawText(lt, { x: VX + 15, y: ly, size: 8.5, font: B, color: ytRed });
+            page.drawLine({ start: { x: VX + 15, y: ly - 1.5 }, end: { x: VX + 15 + lw, y: ly - 1.5 }, thickness: .5, color: ytRed });
+            addLink(page, VX - 2, ly - 4, lw + 20, 13, b.it.url);
+            vy -= 12;
+          }
           vy -= 5;
           if (b.it.ref) {
             const isF = /^FC4/.test(b.it.ref);
