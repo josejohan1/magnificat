@@ -449,7 +449,16 @@ body:has(form.add input:focus) .savebar:not(.ok){position:static;box-shadow:none
 
 .meta.one{grid-template-columns:1fr;margin-bottom:8px}
 .det{margin:0 0 14px}
-.det summary{cursor:pointer;color:var(--mute);font-size:14px;padding:4px 0}
+.det summary{cursor:pointer;color:var(--ink);font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none}
+.det summary::-webkit-details-marker{display:none}
+.det summary i{font-style:normal;font-weight:700;font-size:13.5px;color:var(--season);white-space:nowrap}
+.det[open] summary{border-color:color-mix(in srgb,var(--season) 45%,var(--line))}
+.prep{border:1px solid color-mix(in srgb,var(--season) 30%,var(--line));border-left:4px solid var(--season);border-radius:14px;background:color-mix(in srgb,var(--season) 5%,var(--bg));padding:14px 14px 4px;margin:4px 0 22px}
+.preph{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.preph h3{margin:0;font-size:17px}
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{font-size:12.5px;padding:3px 9px;border-radius:99px;border:1px dashed var(--line);color:var(--mute)}
+.pchip.ok{border:1px solid color-mix(in srgb,var(--season) 40%,transparent);color:var(--season);background:color-mix(in srgb,var(--season) 10%,transparent);font-weight:600}
 .det .meta{margin:8px 0 0}
 .toast{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 @media (max-width:520px){.bt b{font-size:26px}.brand .logo{width:46px;height:46px}.row.acc>.rv{padding:0 8px 12px}.acts2{grid-template-columns:1fr}}
@@ -1538,11 +1547,13 @@ function body(c) {
   const msel = '<label class="f">Misa cantada<select id="m_misaId"' + (ed ? '' : ' disabled') + '><option value="">Escoger una misa de Flor y Canto…</option>' + MISAS.map(m => '<option value="' + m[0] + '"' + (mid === m[0] ? ' selected' : '') + '>' + esc(m[1]) + '</option>').join('') + '<option value="otra"' + (mid === 'otra' ? ' selected' : '') + '>Otra (escribir)</option></select></label>' +
     (mid === 'otra' ? '<label class="f">Nombre de la misa<input id="m_misa" value="' + esc(S.sel.misa) + '"' + (ed ? '' : ' readonly') + ' autocomplete="off"></label>' : '');
   const det = (S.sel.hora || S.sel.ministro) ? [S.sel.hora, S.sel.ministro].filter(Boolean).join(' · ') + ' · saludo inicial' : 'Hora, celebrante y saludo inicial';
-  const meta = '<div class="meta one">' + msel + '</div><details class="det"' + (S.detOpen ? ' open' : '') + '><summary>' + esc(det) + '</summary><div class="meta">' + [['hora', 'Hora'], ['ministro', 'Sacerdote celebrante']].map(([k, l]) =>
+  const okM = !!mid, okD = !!(S.sel.hora && S.sel.ministro);
+  const chip = (ok, t) => '<span class="pchip' + (ok ? ' ok' : '') + '">' + (ok ? '✓ ' : '') + esc(t) + '</span>';
+  const meta = '<section class="prep"><div class="preph"><h3>Prepara la celebración</h3><div class="pchips">' + chip(okM, 'Misa cantada') + chip(!!S.sel.hora, 'Hora') + chip(!!S.sel.ministro, 'Celebrante') + chip(!!S.sel.saludo || okD, 'Saludo') + '</div></div><div class="meta one">' + msel + '</div><details class="det"' + (S.detOpen ? ' open' : '') + '><summary><span>' + esc(det) + '</span><i>' + (S.detOpen ? 'Cerrar' : (okD ? 'Editar' : 'Completar')) + '</i></summary><div class="meta">' + [['hora', 'Hora'], ['ministro', 'Sacerdote celebrante']].map(([k, l]) =>
     '<label class="f">' + l + '<input id="m_' + k + '" value="' + esc(S.sel[k]) + '" ' + (ed ? '' : 'readonly') + ' autocomplete="off"' + (k === 'ministro' ? ' placeholder="Ej.: Padre Juan Pérez"' : '') + '></label>').join('') + '</div>' +
     '<label class="f sal">Saludo inicial <small>' + (S.sel.saludo ? 'escrito por ti' : 'se arma solo con la hora, el celebrante, el tiempo y el canto de entrada') + '</small><textarea id="m_saludo" rows="5"' + (ed ? '' : ' readonly') + '>' + esc(S.sel.saludo || autoSaludo()) + '</textarea></label>' +
     (ed && S.aiOk ? '<div class="aibox"><button class="btn sm ai" id="bSalAI"' + (S.salBusy ? ' disabled' : '') + '>' + (S.salBusy ? 'Escribiendo…' : '✦ Escribir otro saludo') + '</button>' + (S.salErr ? '<p class="msg err">' + esc(S.salErr) + '</p>' : '') + '</div>' : '') +
-    (ed && S.sel.saludo ? '<button class="lnk" id="bSalAuto">Volver al saludo automático</button>' : '') + '<p class="msg" style="margin:4px 0 0">Sale en la primera página de «Ver partituras en orden».</p></details>';
+    (ed && S.sel.saludo ? '<button class="lnk" id="bSalAuto">Volver al saludo automático</button>' : '') + '<p class="msg" style="margin:4px 0 0">Sale en la primera página de «Ver partituras en orden».</p></details></section>';
   const bigRows = S.rows.filter(r => !r.head && ((r.kind === 'song' && (r.sec != null || r.day)) || (r.slot && r.all && r.all.length)));
   const nsel = bigRows.filter(r => eff(r).length).length, nsong = bigRows.length;
   const pct = nsong ? Math.round(nsel / nsong * 100) : 0;
@@ -1552,11 +1563,11 @@ function body(c) {
   const list = full ? S.rows.map(rowHTML).join('') : bigRows.map(rowHTML).join('');
   const syncNote = window.magnificatAuth && !window.magnificatAuth.user() ? '<button class="syncn" id="bSyncN">Inicia sesión para sincronizar tu teléfono y tu tableta ›</button>' : '';
   return '<main class="gut">' + syncNote + heroHTML(c) +
-    '<div class="tools2"><button class="btn ghost" id="bSetup">' + ico('book') + 'Libros y partituras</button><button class="btn ghost" id="bFull">' + (full ? 'Solo cantos' : 'Esquema completo') + '</button>' + (ed ? (c.tipo === 'exq' ? '<button class="btn ghost" id="bExqEd">' + ico('candle') + 'Datos del funeral</button>' : '') + '<button class="btn ghost" id="bExqNew">' + ico('candle') + 'Nueva Misa de exequias</button>' : '') + '</div>' + ro +
-    '<div class="selh"><h2>Selección Musical</h2><span>' + nsel + ' de ' + nsong + ' seleccionados</span></div><div class="pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
-    meta + '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' + saveBarHTML() +
+    '<div class="tools2"><button class="btn ghost" id="bFull">' + (full ? 'Solo cantos' : 'Esquema completo') + '</button>' + (ed ? (c.tipo === 'exq' ? '<button class="btn ghost" id="bExqEd">' + ico('candle') + 'Datos del funeral</button>' : '') + '<button class="btn ghost" id="bExqNew">' + ico('candle') + 'Nueva Misa de exequias</button>' : '') + '</div>' + ro +
+    meta + '<div class="selh"><h2>Selección Musical</h2><span>' + nsel + ' de ' + nsong + ' seleccionados</span></div><div class="pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' + saveBarHTML() +
     '<button class="btn gold wide" id="bPdf">' + ico('book') + 'Descargar esquema (PDF)</button>' +
-    '<div class="acts2"><button class="btn" id="bAllSc">Ver partituras en orden</button><button class="btn" id="bTxt">Copiar texto</button>' + (S.canEdit ? '<button class="btn copyb" id="bCopy">Copiar a otra Misa…</button>' : '') + '</div>' +
+    (S.canEdit ? '<div class="acts2"><button class="btn copyb" id="bCopy">Copiar a otra Misa…</button></div>' : '') +
     '<div class="foot"><button class="lnk" id="bExpand">' + (S.open.size ? 'Cerrar todo' : 'Abrir todo') + '</button></div>' + reads + '</main>';
 }
 function saveBarHTML() {
@@ -1731,7 +1742,7 @@ function setup() {
 function wire() {
   const pick = $('#pick'); if (pick) pick.onchange = () => openCel(pick.value);
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; if (S.tab === 'misa' && !S.cur && S.index.length) { openCel((S.lastCur && S.lastCur.id) || pickDefault()); return; } render(); scrollTo(0, 0); });
-  const dt = $('details.det'); if (dt) dt.ontoggle = () => { S.detOpen = dt.open; };
+  const dt = $('details.det'); if (dt) dt.ontoggle = () => { S.detOpen = dt.open; const i = dt.querySelector('summary i'); if (i) i.textContent = dt.open ? 'Cerrar' : ((S.sel.hora && S.sel.ministro) ? 'Editar' : 'Completar'); };
   document.querySelectorAll('[data-hf]').forEach(b => b.onclick = () => { S.hf = b.dataset.hf; render(); });
   const hq = $('#hq'); if (hq) hq.oninput = () => { S.hq = hq.value; const pos = hq.selectionStart; render(); const n = $('#hq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } };
   document.querySelectorAll('[data-hopen]').forEach(b => b.onclick = () => withCel(b.dataset.hopen));
