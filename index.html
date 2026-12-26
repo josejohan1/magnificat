@@ -324,6 +324,7 @@ body:has(form.add input:focus) .savebar:not(.ok){position:static;box-shadow:none
 .numpick>p{margin:0 0 8px;font-weight:600}
 .npb{display:flex;width:100%;align-items:baseline;gap:10px;text-align:left;padding:10px 12px;margin:0 0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
 .npb b{flex:0 0 auto;font-weight:800}.npb span{flex:1;min-width:0}
+.ot .ytl{display:inline-block;margin-top:4px;font-size:13.5px;font-weight:600}
 .aibox{margin:10px 0 4px}.btn.ai{background:linear-gradient(135deg,var(--season),color-mix(in srgb,var(--season) 65%,#000));color:#fff;border-color:transparent}.btn.ai:disabled{opacity:.7}.msg.err{color:#b3261e}
 .rsinc{display:flex;gap:10px;align-items:flex-start;margin:12px 0 6px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--season) 8%,var(--bg));cursor:pointer}
 .rsinc input{width:20px;height:20px;margin-top:2px;accent-color:var(--season);flex:0 0 auto}
@@ -1183,6 +1184,54 @@ async function aiMode() {
   if (window.claude && window.claude.use) { try { const sm = await claude.use('sample'); if (sm) return 'sample'; } catch (e) {} }
   return '';
 }
+function aiCheck() {
+  const k = (window.MAGNIFICAT_AI_URL || '') + '|' + !!(window.magnificatAuth && window.magnificatAuth.user && window.magnificatAuth.user());
+  if (S.aiKey === k) return; S.aiKey = k;
+  aiMode().then(m => { const v = !!m; if (v !== !!S.aiOk) { S.aiOk = v; keepScroll(render); } });
+}
+async function aiServer(body) {
+  const tok = await window.magnificatAuth.user().getIdToken();
+  const r = await fetch(window.MAGNIFICAT_AI_URL, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('El servidor respondió ' + r.status));
+  return j;
+}
+async function aiSaludo() {
+  const c = S.cur; if (!c || S.salBusy) return;
+  S.salBusy = true; S.salErr = ''; keepScroll(render);
+  try {
+    const d = { accion: 'saludo', titulo: titleCase(c.title), tiempo: seasonOf(c).name, hora: S.sel.hora || '', celebrante: S.sel.ministro || '', entrada: entradaSong(), difunto: c.tipo === 'exq' ? (c.difunto || '') : '', anterior: S.sel.saludo || autoSaludo() };
+    const mode = await aiMode(); let txt = '';
+    if (mode === 'login') throw new Error('Inicia sesión en Biblioteca para usar esta función.');
+    if (mode === 'server') txt = (await aiServer(d)).text || '';
+    else if (mode === 'sample') {
+      const sample = await claude.use('sample');
+      const datos = ['Celebración: ' + d.titulo, 'Tiempo litúrgico: ' + d.tiempo, d.hora && 'Hora: ' + d.hora, d.celebrante && 'Sacerdote celebrante: ' + d.celebrante, d.entrada && 'Canto de entrada: ' + d.entrada, d.difunto && 'Funeral de: ' + d.difunto].filter(Boolean).join('\n');
+      txt = String((await sample([{ role: 'user', content: 'Eres un comentarista litúrgico católico hispano, cálido y breve.\n\n' + datos + '\n\nEscribe en español un saludo inicial breve (60 a 90 palabras) que el comentarista o el director del coro leerá antes de comenzar la Misa. Debe: saludar y dar la bienvenida, mencionar la celebración y su tiempo litúrgico con una frase cálida, decir quién preside si se indica, pedir con amabilidad que apaguen o silencien los celulares, pedir que se pongan de pie e invitar a todos a cantar el canto de entrada por su nombre. Un solo párrafo, sin título. Que sea distinto de esta versión anterior: ' + d.anterior + '\nResponde solo con el saludo.' }], { modelTier: 'default', cache: false })).text || '');
+    } else throw new Error('Esta función no está configurada en esta app.');
+    txt = txt.trim(); if (!txt) throw new Error('No llegó el texto.');
+    if (S.cur && S.cur.id === c.id) { S.sel.saludo = txt; changed(true); toast('Saludo nuevo listo'); }
+  } catch (e) { S.salErr = (e && e.message) || String(e); }
+  finally { S.salBusy = false; keepScroll(render); }
+}
+/* ---------- ▶ Escuchar en YouTube ---------- */
+S.ytv = {};
+function ytKeyOf(ch) { return (slugK(ch.t + ' ' + (ch.a || '')).replace(/ /g, '-') || 'x').slice(0, 90); }
+function ytQuery(ch) { return [ch.t, ch.a, ch.n ? 'Flor y Canto' : ''].filter(Boolean).join(' '); }
+function ytHref(ch) { const v = S.ytv[ytKeyOf(ch)]; return v && v.id ? 'https://www.youtube.com/watch?v=' + v.id : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ytQuery(ch)); }
+async function ytOpen(a, ch) {
+  const k = ytKeyOf(ch);
+  if ((S.ytv[k] && S.ytv[k].id) || !window.MAGNIFICAT_AI_URL || !(window.magnificatAuth && window.magnificatAuth.user())) return true;
+  const w = window.open('', '_blank');
+  try {
+    const j = await aiServer({ accion: 'youtube', q: ytQuery(ch) });
+    if (j.id) { S.ytv[k] = { id: j.id, t: j.title || '' }; if (S.db) S.db.doc('ytv/index').set({ m: S.ytv }).catch(() => {}); }
+  } catch (e) { toast((e && e.message) || 'No se pudo buscar el video'); }
+  const url = ytHref(ch);
+  if (w) w.location.href = url; else { a.href = url; toast('Toca otra vez ▶ Escuchar'); }
+  document.querySelectorAll('a[data-yk="' + k + '"]').forEach(x => { x.href = url; });
+  return false;
+}
 async function aiReflexion(c) {
   const d = aiPayload(c);
   const mode = await aiMode();
@@ -1447,6 +1496,7 @@ function body(c) {
   const meta = '<div class="meta one">' + msel + '</div><details class="det"' + (S.detOpen ? ' open' : '') + '><summary>' + esc(det) + '</summary><div class="meta">' + [['hora', 'Hora'], ['ministro', 'Sacerdote celebrante']].map(([k, l]) =>
     '<label class="f">' + l + '<input id="m_' + k + '" value="' + esc(S.sel[k]) + '" ' + (ed ? '' : 'readonly') + ' autocomplete="off"' + (k === 'ministro' ? ' placeholder="Ej.: Padre Juan Pérez"' : '') + '></label>').join('') + '</div>' +
     '<label class="f sal">Saludo inicial <small>' + (S.sel.saludo ? 'escrito por ti' : 'se arma solo con la hora, el celebrante, el tiempo y el canto de entrada') + '</small><textarea id="m_saludo" rows="5"' + (ed ? '' : ' readonly') + '>' + esc(S.sel.saludo || autoSaludo()) + '</textarea></label>' +
+    (ed && S.aiOk ? '<div class="aibox"><button class="btn sm ai" id="bSalAI"' + (S.salBusy ? ' disabled' : '') + '>' + (S.salBusy ? 'Escribiendo…' : '✦ Escribir otro saludo') + '</button>' + (S.salErr ? '<p class="msg err">' + esc(S.salErr) + '</p>' : '') + '</div>' : '') +
     (ed && S.sel.saludo ? '<button class="lnk" id="bSalAuto">Volver al saludo automático</button>' : '') + '<p class="msg" style="margin:4px 0 0">Sale en la primera página de «Ver partituras en orden».</p></details>';
   const bigRows = S.rows.filter(r => !r.head && ((r.kind === 'song' && (r.sec != null || r.day)) || (r.slot && r.all && r.all.length)));
   const nsel = bigRows.filter(r => eff(r).length).length, nsong = bigRows.length;
@@ -1482,7 +1532,7 @@ function optHTML(r, ch, extra) {
   const ed = S.canEdit;
   const num = choiceNum(ch);
   return '<label class="op' + (on ? ' on' : '') + (ch.day ? ' day' : '') + (ed ? '' : ' dis') + '"><input type="checkbox" class="rnd' + (isSingle(r) ? ' one' : '') + '" data-k="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '"' + (on ? ' checked' : '') + (ed ? '' : ' disabled') + '>' +
-    '<span class="ot">' + (ch.day ? '<span class="tag">' + (/^Aclamaci/.test(ch.t) ? 'Aclamación del día' : 'Salmo del día') + ' · Responde y Aclama</span>' : '') + '<span class="t">' + esc(ch.t) + '</span>' + (ch.a ? ' <span class="a">' + esc(ch.a) + '</span>' : '') + (extra ? ' <span class="a">· ' + esc(extra) + '</span>' : '') + (ch.o ? '<span class="o">' + esc(ch.o) + '</span>' : '') + '</span>' +
+    '<span class="ot">' + (ch.day ? '<span class="tag">' + (/^Aclamaci/.test(ch.t) ? 'Aclamación del día' : 'Salmo del día') + ' · Responde y Aclama</span>' : '') + '<span class="t">' + esc(ch.t) + '</span>' + (ch.a ? ' <span class="a">' + esc(ch.a) + '</span>' : '') + (extra ? ' <span class="a">· ' + esc(extra) + '</span>' : '') + (ch.o ? '<span class="o">' + esc(ch.o) + '</span>' : '') + (!ch.lec && !ch.day && !ch.file && ch.t ? '<a class="lnk ytl" target="_blank" rel="noopener" data-yk="' + esc(ytKeyOf(ch)) + '" data-ych="' + esc(JSON.stringify({ t: ch.t, a: ch.a || '', n: ch.n || '' })) + '" href="' + esc(ytHref(ch)) + '">▶ Escuchar</a>' : '') + '</span>' +
     (ch.lec ? '<span class="fc no"></span>' : '<span class="fc' + (ch.n || ch.f3 ? '' : ' no') + '">' + (num ? esc(num) : ch.c ? (ch.file ? 'archivo propio' : 'propio') : 'no está en FC4') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : ch.f3 ? '<button class="lnk sc" data-fc="' + esc(ch.f3) + '" data-ed="3">Ver partitura</button>' : ch.rya && !ch.day ? '<button class="lnk sc" data-ryav="' + esc(ch.rya) + '">Ver partitura</button>' : '') + '</span>') +
     (ch.c && ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</label>';
 }
@@ -1651,10 +1701,13 @@ function wire() {
   const mro = $('#m_resOn'); if (mro) mro.onchange = () => { S.sel.resumenOn = mro.checked; changed(); };
   const bra = $('#bResAuto'); if (bra) bra.onclick = () => { S.sel.resumen = ''; changed(); };
   const bai = $('#bAI'); if (bai) bai.onclick = aiWrite;
+  const bsai = $('#bSalAI'); if (bsai) bsai.onclick = aiSaludo;
+  aiCheck();
+  document.querySelectorAll('a[data-yk]').forEach(a => a.onclick = e => { e.stopPropagation(); let ch; try { ch = JSON.parse(a.dataset.ych); } catch (x) { return; } if (!(S.ytv[a.dataset.yk] && S.ytv[a.dataset.yk].id) && window.MAGNIFICAT_AI_URL && window.magnificatAuth && window.magnificatAuth.user()) { e.preventDefault(); ytOpen(a, ch); } });
   document.querySelectorAll('form[data-add]').forEach(f => { const i = f.querySelector('input:not([type=file])'); if (!i) return; let tm = null; i.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => showTitleSug(f), 180); }); });
   document.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { const P = S.numPick; if (!P) return; const o = P.opts.find(x => x.ed === b.dataset.np); if (o) addNumChoice(P.key, o); });
   document.querySelectorAll('[data-npx]').forEach(b => b.onclick = () => { S.numPick = null; keepScroll(render); });
-  if (S.resOpen && S.aiOk === undefined) { S.aiOk = false; aiMode().then(m => { S.aiOk = !!m; if (m) keepScroll(render); }); }
+
   document.querySelectorAll('#bExqNew').forEach(b => b.onclick = () => exqDialog(false));
   const bxe = $('#bExqEd'); if (bxe) bxe.onclick = () => exqDialog(true);
   const fx = $('#fExq'); if (fx) fx.onchange = () => fx.files[0] && importExq(fx.files[0]);
@@ -2658,6 +2711,7 @@ async function start() {
   if (!db) { S.ready = true; render(); return; }
   let first = true;
   const timer = setTimeout(() => { if (first) { S.ready = true; render(); toast('No se pueden leer los datos todavía'); } }, 10000);
+  db.doc('ytv/index').onSnapshot(sn => { if (sn.exists) S.ytv = Object.assign({}, (sn.data() || {}).m || {}, S.ytv); }, () => {});
   db.collection('rya').onSnapshot(snap => { S.ryaDb = {}; snap.docs.forEach(d => { S.ryaDb[d.id] = d.data().pages; }); if (S.cur) { computeDays(); keepScroll(render); } }, () => {});
   db.collection('sel').onSnapshot(snap => { S.sels = {}; snap.docs.forEach(d => { S.sels[d.id] = d.data(); }); if (S.tab === 'hist') render(); }, () => {});
   db.collection('libros').onSnapshot(snap => {

@@ -5,6 +5,7 @@
 //   FIREBASE_PROJECT   (Text)    magnificat-3d459
 //   ALLOWED_EMAILS     (Text)    correos permitidos separados por coma (opcional; vacío = cualquier cuenta de tu app)
 //   ALLOWED_ORIGIN     (Text)    https://josejohan1.github.io
+//   YOUTUBE_API_KEY    (Secret)  llave de YouTube Data API v3 (para "▶ Escuchar"; opcional)
 
 const MODEL = 'claude-sonnet-5-5';
 
@@ -28,6 +29,27 @@ export default {
     let d;
     try { d = await req.json(); } catch (e) { return json({ error: 'Datos no válidos' }, 400); }
     const cut = (s, n) => String(s || '').slice(0, n);
+
+    // ▶ Escuchar: buscar el video en YouTube
+    if (d.accion === 'youtube') {
+      if (!env.YOUTUBE_API_KEY) return json({ error: 'Falta YOUTUBE_API_KEY en el servidor.' }, 501);
+      const q = cut(d.q, 160).trim(); if (!q) return json({ error: 'Falta el título' }, 400);
+      const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=3&relevanceLanguage=es&q=' + encodeURIComponent(q) + '&key=' + env.YOUTUBE_API_KEY;
+      const yr = await fetch(u); const yj = await yr.json().catch(() => ({}));
+      if (!yr.ok) return json({ error: 'YouTube respondió ' + yr.status, detalle: JSON.stringify(yj).slice(0, 300) }, 502);
+      const it = (yj.items || []).find(x => x.id && x.id.videoId);
+      if (!it) return json({ id: '' });
+      return json({ id: it.id.videoId, title: it.snippet && it.snippet.title || '', channel: it.snippet && it.snippet.channelTitle || '' });
+    }
+
+    // Saludo inicial
+    if (d.accion === 'saludo') {
+      const datosS = [`Celebración: ${cut(d.titulo, 160)}`, d.tiempo ? `Tiempo litúrgico: ${cut(d.tiempo, 60)}` : '', d.hora ? `Hora: ${cut(d.hora, 40)}` : '', d.celebrante ? `Sacerdote celebrante: ${cut(d.celebrante, 80)}` : '', d.entrada ? `Canto de entrada: ${cut(d.entrada, 120)}` : '', d.difunto ? `Funeral de: ${cut(d.difunto, 80)}` : ''].filter(Boolean).join('\n');
+      const pS = `${datosS}\n\nEscribe en español un saludo inicial breve (60 a 90 palabras) que el comentarista o el director del coro leerá antes de comenzar la Misa. Debe: saludar y dar la bienvenida, mencionar la celebración y su tiempo litúrgico con una frase cálida, decir quién preside si se indica, pedir con amabilidad que apaguen o silencien los celulares, pedir que se pongan de pie e invitar a todos a cantar el canto de entrada por su nombre. Un solo párrafo, sin título. Que sea distinto de la versión anterior: ${cut(d.anterior, 600)}`;
+      const t = await claude(env, 'Eres un comentarista litúrgico católico hispano, cálido y breve.', pS, 400);
+      return t.error ? json(t, 502) : json({ text: t.text });
+    }
+
     const lects = Array.isArray(d.lecturas) ? d.lecturas.slice(0, 12).map(l => `- ${cut(l.tipo, 40)} (${cut(l.cita, 80)}): ${cut(l.texto, 600)}`).join('\n') : '';
     const datos = [
       `Celebración: ${cut(d.titulo, 160)}`,
@@ -41,17 +63,21 @@ export default {
     const prompt = `${datos}\n\nEscribe en español una reflexión breve sobre esta celebración, de 110 a 150 palabras, en un solo párrafo, para leerla en voz alta antes de la Misa. Relaciona la primera lectura, la segunda y el Evangelio entre sí y con la vida de la comunidad. Usa un tono pastoral y sencillo. No pongas título, viñetas ni comillas largas, y no inventes citas textuales que no aparezcan en los datos.${d.difunto ? ' Es un funeral: habla con delicadeza y esperanza en la resurrección, menciona al difunto por su nombre y acompaña a su familia.' : ''}`;
 
     // 3) pedirle la reflexión a Claude
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 700, system, messages: [{ role: 'user', content: prompt }] })
-    });
-    if (!r.ok) { const t = await r.text(); return json({ error: 'La IA no respondió (' + r.status + ').', detalle: t.slice(0, 300) }, 502); }
-    const out = await r.json();
-    const text = (out.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
-    return json({ text });
+    const t = await claude(env, system, prompt, 700);
+    return t.error ? json(t, 502) : json({ text: t.text });
   }
 };
+
+async function claude(env, system, prompt, max) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: MODEL, max_tokens: max, system, messages: [{ role: 'user', content: prompt }] })
+  });
+  if (!r.ok) { const t = await r.text(); return { error: 'La IA no respondió (' + r.status + ').', detalle: t.slice(0, 300) }; }
+  const out = await r.json();
+  return { text: (out.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim() };
+}
 
 // Verifica un ID token de Firebase (RS256) con las llaves públicas de Google.
 async function verifyFirebaseToken(token, projectId) {
