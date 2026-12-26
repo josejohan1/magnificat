@@ -1511,7 +1511,7 @@ function body(c) {
     '<div class="selh"><h2>Selección Musical</h2><span>' + nsel + ' de ' + nsong + ' seleccionados</span></div><div class="pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
     meta + '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' + saveBarHTML() +
     '<button class="btn gold wide" id="bPdf">' + ico('book') + 'Descargar esquema (PDF)</button>' +
-    '<div class="acts2"><button class="btn" id="bAllSc">Ver partituras en orden</button><button class="btn" id="bTxt">Copiar texto</button>' + (S.canEdit ? '<button class="btn copyb" id="bCopy">Copiar a otra Misa…</button>' : '') + '</div>' +
+    '<div class="acts2"><button class="btn" id="bAllSc">Ver partituras en orden</button><button class="btn" id="bTxt">Copiar texto</button><button class="btn" id="bYtAll">▶ Enlaces de YouTube</button>' + (S.canEdit ? '<button class="btn copyb" id="bCopy">Copiar a otra Misa…</button>' : '') + '</div>' +
     '<div class="foot"><button class="lnk" id="bExpand">' + (S.open.size ? 'Cerrar todo' : 'Abrir todo') + '</button></div>' + reads + '</main>';
 }
 function saveBarHTML() {
@@ -1768,6 +1768,7 @@ function wire() {
   const bsa = $('#bSalAuto'); if (bsa) bsa.onclick = () => { S.sel.saludo = ''; changed(); };
   const bp = $('#bPdf'); if (bp) bp.onclick = exportPDF;
   const bt = $('#bTxt'); if (bt) bt.onclick = copyText;
+  const bya = $('#bYtAll'); if (bya) bya.onclick = ytShareAll;
   const bsn = $('#bSyncN'); if (bsn) bsn.onclick = () => { S.tab = 'biblio'; render(); scrollTo(0, 0); };
   document.querySelectorAll('[data-ff]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const o = JSON.parse(b.dataset.ff); showOwn(o.f, o.t); });
   document.querySelectorAll('input[data-att]').forEach(inp => inp.onchange = async () => {
@@ -2581,6 +2582,52 @@ async function doCopy(id, mode, src) {
   if (S.db) await S.db.doc('sel/' + id).set(t); else S.mem['sel:' + id] = t;
   if (S.cur && S.cur.id === id && !S.dirty) { S.sel = Object.assign(emptySel(), JSON.parse(JSON.stringify(t))); computeDays(); }
   return n;
+}
+async function ytResolve(ch) {
+  const k = ytKeyOf(ch);
+  if (S.ytv[k] && S.ytv[k].id) return 'https://youtu.be/' + S.ytv[k].id;
+  if (window.MAGNIFICAT_AI_URL && window.magnificatAuth && window.magnificatAuth.user()) {
+    try { const j = await aiServer({ accion: 'youtube', q: ytQuery(ch) }); if (j.id) { S.ytv[k] = { id: j.id, t: j.title || '' }; return 'https://youtu.be/' + j.id; } } catch (e) { S.ytErr = (e && e.message) || ''; }
+  }
+  return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ytQuery(ch));
+}
+async function ytLinksText(onp) {
+  const c = S.cur, h = celHeading();
+  const items = [];
+  S.rows.forEach(r => { if (r.head || r.kind === 'note' || r.lec) return; eff(r).forEach(ch => { if (ch.t && !ch.file) items.push({ r, ch }); }); });
+  let t = '🎵 *' + h.title + '*\n' + h.line + (S.sel.hora ? ' · ' + S.sel.hora : '') + '\n';
+  let n = 0, found = 0;
+  for (const { r, ch } of items) {
+    n++; if (onp) onp(n, items.length);
+    let url;
+    if (r.day) url = ytSaved(r) || ytSearch(r);
+    else { url = await ytResolve(ch); }
+    if (/youtu\.be\/|watch\?v=/.test(url)) found++;
+    const num = choiceNum(ch);
+    t += '\n*' + rowLabel(r) + ':* ' + ch.t + (num ? ' (' + num + ')' : '') + '\n' + url + '\n';
+  }
+  if (S.db && found) S.db.doc('ytv/index').set({ m: S.ytv }).catch(() => {});
+  return { text: t, n: items.length, found };
+}
+async function ytShareAll() {
+  if (!S.cur || S.ytBusy) return;
+  S.ytBusy = true; S.ytErr = '';
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = '<div class="mbox" style="max-width:600px"><div class="mhead"><strong>Enlaces de YouTube</strong><button class="btn" id="mx">Cerrar</button></div><div style="padding:14px"><p class="msg" id="ytp">Buscando los videos…</p><textarea style="width:100%;height:46vh;font:inherit;font-size:14.5px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)" readonly></textarea><div class="row3" style="margin-top:10px"><button class="btn gold" id="ytsh" disabled>Compartir</button><button class="btn" id="ytcp" disabled>Copiar</button></div></div></div>';
+  document.body.appendChild(m);
+  m.onclick = ev => { if (ev.target === m || ev.target.id === 'mx') m.remove(); };
+  const ta = m.querySelector('textarea'), pm = m.querySelector('#ytp');
+  try {
+    const r = await ytLinksText((i, n) => { pm.textContent = 'Buscando los videos… ' + i + ' de ' + n; });
+    ta.value = r.text;
+    pm.textContent = !r.n ? 'Todavía no has escogido cantos en esta Misa.' : r.found === r.n ? 'Listo: ' + r.n + ' videos.' : 'Listo. ' + r.found + ' de ' + r.n + ' con video directo; los demás abren la búsqueda de YouTube.' + (S.ytErr ? ' (' + S.ytErr + ')' : '');
+    const sh = m.querySelector('#ytsh'), cp = m.querySelector('#ytcp');
+    sh.disabled = cp.disabled = !r.n;
+    if (!navigator.share) sh.style.display = 'none';
+    sh.onclick = async () => { try { await navigator.share({ title: 'Enlaces de YouTube · ' + celHeading().title, text: r.text }); } catch (e) {} };
+    cp.onclick = async () => { try { await navigator.clipboard.writeText(r.text); toast('Enlaces copiados. Pégalos en WhatsApp.'); } catch (e) { ta.select(); toast('Selecciona y copia el texto'); } };
+  } catch (e) { pm.textContent = 'No se pudo preparar la lista: ' + ((e && e.message) || e); }
+  finally { S.ytBusy = false; }
 }
 async function copyText() {
   const t = plainText();
