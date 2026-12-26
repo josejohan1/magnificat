@@ -7,3 +7,4 @@ window.MAGNIFICAT_FIREBASE = {
   messagingSenderId: "603065411003",
   appId: "1:603065411003:web:0dd960070a0da6fb31909e"
 };
+window.MAGNIFICAT_AI_URL = "https://magnificat-ia.josejohan1d.workers.dev";
