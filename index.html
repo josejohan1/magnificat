@@ -456,6 +456,42 @@ body:has(form.add input:focus) .savebar:not(.ok){position:static;box-shadow:none
 .det summary::-webkit-details-marker{display:none}
 .det summary i{font-style:normal;font-weight:700;font-size:13.5px;color:var(--season);white-space:nowrap}
 .det[open] summary{border-color:color-mix(in srgb,var(--season) 45%,var(--line))}
+.tplm .mbox{max-width:640px}
+.addm{display:grid;gap:12px}
+.addbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:10px 0 18px}
+.addbar .btn{border-style:dashed}
+.rtools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.rtl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-right:2px}
+.rmove{display:inline-flex;border:1px solid color-mix(in srgb,var(--season) 45%,var(--line));border-radius:10px;overflow:hidden;background:var(--bg)}
+.rmove button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:0;background:transparent;color:var(--season);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.rmove button+button{border-left:1px solid color-mix(in srgb,var(--season) 45%,var(--line))}
+.rmove button svg{width:18px;height:18px;fill:currentColor}
+.rmove button:active{background:color-mix(in srgb,var(--season) 14%,transparent)}
+.rmove button[disabled]{color:var(--mute);opacity:.4;cursor:default}
+.rbtn{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.rdel{margin-left:auto;color:#b3261e;border-color:color-mix(in srgb,#b3261e 35%,var(--line))}
+:root[data-theme=dark] .rdel,:root[data-modo=oscuro] .rdel{color:#ff8a80}
+@media (max-width:440px){.rtools{display:grid;grid-template-columns:1fr auto auto;gap:6px}.rtl{display:none}.rmove{width:100%}.rmove button{flex:1;justify-content:center;padding:0 6px}.rbtn{padding:0 10px}.rdel{margin-left:0}}
+.tplm .mbody{padding:14px 16px 18px;overflow:auto}
+.tplscope{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:8px}
+.tplscope button{flex:1;padding:9px 8px;border:0;background:var(--bg);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.tplscope button[aria-pressed=true]{background:var(--season);color:var(--season-ink,#fff)}
+.tplh{font-size:16px;margin:16px 0 2px}
+.tpll{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:8px 0}
+.tplr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
+.tplr:first-child{border-top:0}
+.tplr.off .tpln,.tplr.off select,.tplr.off .tpl1{opacity:.4}
+.tplr.off .tplc span{color:var(--mute)}
+.tplr.cu{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.tplc{display:flex;align-items:center;gap:8px;font-size:14.5px;min-width:0}
+.tplc input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--season)}
+.tpln,.tplr select{font:inherit;font-size:14px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:0;width:100%}
+.tpl1{font-size:13px;color:var(--mute);white-space:nowrap;padding:0 4px}
+.tplpdf{display:grid;gap:10px;margin:8px 0 4px}
+.tplbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;position:sticky;bottom:-18px;background:var(--bg);padding:10px 0}
+@media (max-width:480px){.tplr{grid-template-columns:1fr auto}.tplr .tpln{grid-column:1/-1;order:3}.tplr.cu{grid-template-columns:1fr auto}.tplr.cu .tpln{grid-column:1/-1;order:0}.tplr.cu select{order:1}.tplr.cu button{order:2}}
+.tplcard{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.tplcard h3{margin:0 0 4px}.tplcard p{margin:0;color:var(--mute);font-size:14px;max-width:46ch}
 .prep{border:1px solid color-mix(in srgb,var(--season) 30%,var(--line));border-left:4px solid var(--season);border-radius:14px;background:color-mix(in srgb,var(--season) 5%,var(--bg));padding:14px 14px 4px;margin:4px 0 22px}
 .preph{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .preph h3{margin:0;font-size:17px}
@@ -921,7 +957,7 @@ const EXQ_MISA = mkOutline(['RITOS INICIALES', '2|Canto de Entrada (acogimiento)
 const EXQ_PALABRA = mkOutline(['RITOS INICIALES', '2|Canto de Entrada (acogimiento)', 'LITURGIA DE LA PALABRA', '1|Primera Lectura', '2|Salmo Responsorial', '1|Segunda Lectura', '2|Aclamación Antes del Evangelio', '1|Evangelio', '1|Homilía', '1|Oración Universal', '2|Padrenuestro', 'ÚLTIMA RECOMENDACIÓN Y DESPEDIDA', '2|Cántico de Despedida', '2|Procesión al lugar de sepultura']);
 const LEC_KEYS = [['primera lectura', 'primera', 'PRIMERA LECTURA'], ['segunda lectura', 'segunda', 'SEGUNDA LECTURA'], ['aclamacion antes', 'aclamacion', 'ACLAMACIÓN ANTES DEL EVANGELIO'], ['evangelio', 'evangelio', 'EVANGELIO']];
 const STEMS = [['alabanza', 'comunion'], ['entrada', 'entrada'], ['secuencia', 'secuencia'], ['ofrenda', 'ofrendas'], ['comunion', 'comunion'], ['salida', 'salida'], ['traslado', 'traslado'], ['ceniza', 'ceniza'], ['lavatorio', 'lavatorio'], ['adoracion', 'adoracion'], ['cruz', 'cruz'], ['bautismo', 'bautismo'], ['confirmacion', 'confirmacion'], ['aspersion', 'aspersion'], ['bendicion del agua', 'aspersion'], ['letania', 'letania'], ['lucernario', 'lucernario'], ['procesion', 'lucernario'], ['pregon', 'lucernario'], ['flores', 'flores'], ['ramos', 'ramos'], ['palmas', 'ramos'], ['aclamacion antes', 'aclamacion'], ['aleluya', 'aclamacion'], ['salmo', 'salmo'], ['despedida', 'despedida'], ['sepultura', 'sepultura']];
-function buildRows(c) {
+function buildRows(c, tpl, ed) {
   const out = c.outline && c.outline.length ? c.outline : DEFAULT_OUTLINE;
   const secs = c.sections || [];
   const used = new Set(); const nth = {}; const rows = [];
@@ -985,7 +1021,210 @@ function buildRows(c) {
     const add = extra.map(i => ({ key: 'x' + i, label: titleCase(secs[i].name.replace(/^\d+\.\s*/, '')), lvl: 2, head: false, sec: i, kind: 'song', cite: '', resp: '' }));
     rows.splice(at, 0, ...add);
   }
-  return rows;
+  return applyEd(applyTpl(rows, c, tpl), ed);
+}
+/* ---------- esquema personalizado ---------- */
+const MOMENTS = [
+  ['preludio', 'Preludio', n => /^preludio/.test(n), 1],
+  ['entrada', 'Canto de Entrada', n => /entrada/.test(n), 1],
+  ['kyrie', 'Acto Penitencial (Señor, ten piedad)', (n, r) => r.slot === 'kyrie'],
+  ['gloria', 'Gloria', (n, r) => r.slot === 'gloria'],
+  ['salmo', 'Salmo Responsorial', n => /^salmo responsorial/.test(n)],
+  ['aclamacion', 'Aclamación antes del Evangelio', n => /^aclamacion antes/.test(n)],
+  ['ofrendas', 'Preparación de las Ofrendas', n => /ofrenda/.test(n), 1],
+  ['santo', 'Santo', (n, r) => r.slot === 'santo'],
+  ['memorial', 'Misterio de la Fe', (n, r) => r.slot === 'memorial'],
+  ['amen', 'Amén', (n, r) => r.slot === 'amen'],
+  ['pater', 'Padre Nuestro', (n, r) => r.slot === 'pater'],
+  ['cordero', 'Cordero de Dios', (n, r) => r.slot === 'cordero'],
+  ['comunion', 'Canto de Comunión', n => /comunion/.test(n) && !/alabanza/.test(n), 1],
+  ['alabanza', 'Cántico de alabanza después de la Comunión', n => /alabanza|accion de gracias/.test(n), 1],
+  ['salida', 'Canto de Salida', n => /salida|antifona final/.test(n), 1],
+  ['postludio', 'Postludio', n => /^postludio/.test(n), 1]
+];
+const MOM_EXTRA = { preludio: 1, postludio: 1 };
+function defTpl() { return { m: {}, custom: [], pdf: { autor: true, yt: true, heads: true } }; }
+function tplNow() { return (S.sel && S.sel.tpl) || S.pref || defTpl(); }
+function momentOf(r) {
+  if (r.head || r.kind === 'note' || r.kind === 'read' || r.custom) return r.custom ? r.mom : null;
+  const n = norm(r.orig || r.label);
+  for (const m of MOMENTS) if (m[2](n, r)) return m[0];
+  return null;
+}
+function momOn(T, k) { const st = (T.m || {})[k]; return st ? st.on !== false : !MOM_EXTRA[k]; }
+function applyTpl(rows, c, tpl) {
+  const T = tpl || S.pref;
+  if (!T || (c && c.tipo === 'exq')) return rows;
+  const M = T.m || {}, out = [];
+  const hasSelK = k => !!(S.sel && S.sel.rows && Array.isArray(S.sel.rows[k]) && S.sel.rows[k].length);
+  const seen = {};
+  rows.forEach(r => {
+    const mk = momentOf(r); r.mom = mk;
+    if (mk) seen[mk] = 1;
+    const st = mk ? (M[mk] || {}) : null;
+    if (mk && st.on === false && !hasSelK(r.key)) return;
+    if (st && st.name) { r.orig = r.orig || r.label; r.label = st.name; }
+    if (mk && MOM_EXTRA[mk] && st.on === true && r.kind !== 'song') { r.kind = 'song'; r.custom = 1; }
+    out.push(r);
+    const k = Math.min(3, (st && st.n) || 1);
+    if (r.kind === 'song' && !isSingle(r)) for (let j = 2; j <= k; j++) out.push(Object.assign({}, r, { key: r.key + '_' + j, label: r.label + ' (' + j + '.º)', orig: (r.orig || r.label) + ' ' + j, cite: '', resp: '', extra: j }));
+  });
+  const mkRow = (id, name, mom) => ({ key: 'u_' + id, label: name, lvl: 2, head: false, sec: null, kind: 'song', cite: '', resp: '', custom: 1, mom });
+  const lastOf = mk => { let i = -1; out.forEach((r, j) => { if (r.mom === mk) i = j; }); return i; };
+  if (momOn(T, 'preludio') && !seen.preludio) out.splice(0, 0, mkRow('preludio', (M.preludio && M.preludio.name) || 'Preludio', 'preludio'));
+  if (momOn(T, 'postludio') && !seen.postludio) out.push(mkRow('postludio', (M.postludio && M.postludio.name) || 'Postludio', 'postludio'));
+  (T.custom || []).forEach(cu => {
+    if (!cu || !cu.name || cu.on === false) return;
+    const row = mkRow(cu.id, cu.name, 'u_' + cu.id);
+    if (cu.after === '__start') { out.splice(0, 0, row); return; }
+    const i = cu.after && cu.after !== '__end' ? lastOf(cu.after) : -1;
+    if (i >= 0) out.splice(i + 1, 0, row); else out.push(row);
+  });
+  return out;
+}
+const ADD_HEADS = ['Ritos Iniciales', 'Liturgia de la Palabra', 'Liturgia Eucarística', 'Rito de la Comunión', 'Rito de Conclusión', 'Llamado/Ambientación musical del templo'];
+const ADD_READS = ['Primera Lectura', 'Segunda Lectura', 'Evangelio', 'Homilía', 'Profesión de Fe', 'Oración Universal'];
+const ADD_MOMS = ['Preludio', 'Canto de Entrada', 'Canto para la Aspersión del Agua', 'Canto para la Procesión', 'Acto Penitencial', 'Gloria', 'Salmo Responsorial', 'Aclamación antes del Evangelio', 'Secuencia', 'Aclamación', 'Aclamación Bautismal', 'Intercesiones Cantadas', 'Preparación de las Ofrendas', 'Santo', 'Misterio de la Fe', 'Amén', 'Padre Nuestro', 'Cordero de Dios', 'Canto de Comunión', 'Himno o Cántico de Alabanza', 'Himno Coral', 'Música Instrumental', 'Presentación de Flores a la Virgen', 'Acto de Agradecimiento/Compromiso', 'Bendición', 'Exposición Eucarística', 'Letanía', 'Letanías de los Santos', 'Al Encender la Corona de Adviento', 'Bendición de las Velas', 'Adoración de la Santa Cruz', 'Despedida de los Niños', 'Despedida Solemne', 'Cántico de Despedida', 'Procesión al Cementerio', 'Canto de Salida', 'Postludio', 'Canto'];
+function edOf() { S.sel.ed = S.sel.ed || {}; const e = S.sel.ed; e.add = e.add || []; e.hide = e.hide || {}; e.names = e.names || {}; return e; }
+function applyEd(rows, ed) {
+  if (!ed) return rows;
+  let out = rows.filter(r => !(ed.hide && ed.hide[r.key]));
+  out.forEach(r => { const nm = ed.names && ed.names[r.key]; if (nm) { r.orig = r.orig || r.label; r.label = nm; } });
+  (ed.add || []).forEach(a => {
+    const row = a.head ? { key: 'a_' + a.id, label: a.name, lvl: 0, head: true, added: 1 } : { key: 'a_' + a.id, label: a.name, lvl: a.read ? 1 : 2, head: false, sec: null, kind: a.read ? 'read' : 'song', cite: a.read ? (a.ref || '') : '', resp: '', custom: a.read ? 0 : 1, added: 1, mom: 'a_' + a.id };
+    if (ed.hide && ed.hide[row.key]) return;
+    const nm = ed.names && ed.names[row.key]; if (nm) row.label = nm;
+    let i = a.after === '__start' ? 0 : a.after && a.after !== '__end' ? out.findIndex(r => r.key === a.after) + 1 : out.length;
+    if (i <= 0 && a.after !== '__start') i = out.length;
+    out.splice(i, 0, row);
+  });
+  if (ed.order && ed.order.length) {
+    const pos = new Map(ed.order.map((k, i) => [k, i])); let last = -1;
+    out = out.map((r, i) => { if (pos.has(r.key)) last = pos.get(r.key); return { r, p: pos.has(r.key) ? pos.get(r.key) : last + 0.5, i }; }).sort((a, b) => (a.p - b.p) || (a.i - b.i)).map(x => x.r);
+  }
+  return out;
+}
+function viewRows() {
+  const full = !!S.full;
+  return full ? S.rows : S.rows.filter(r => !r.head && ((r.kind === 'song' && (r.sec != null || r.day || r.custom)) || (r.slot && r.all && r.all.length)));
+}
+function moveRow(key, d) {
+  const vis = viewRows(), vi = vis.findIndex(r => r.key === key), nb = vis[vi + d];
+  if (vi < 0 || !nb) return;
+  const keys = S.rows.map(r => r.key); const from = keys.indexOf(key); keys.splice(from, 1);
+  let to = keys.indexOf(nb.key); if (d > 0) to += 1; keys.splice(to, 0, key);
+  edOf().order = keys; rebuildCur(); changed();
+}
+function parseRef(ref) {
+  const t = String(ref || '').trim(); let m;
+  if ((m = /^(?:fc\s*4?\s*[-#]?\s*)?(\d{1,4})$/i.exec(t))) return { n: m[1] };
+  if ((m = /^fc\s*3\s*[-#]?\s*(\d{1,4})$/i.exec(t))) return { f3: m[1] };
+  return { o: t };
+}
+function addMomentDialog(editKey) {
+  const ex = editKey ? S.rows.find(r => r.key === editKey) : null;
+  const m = document.createElement('div'); m.className = 'modal tplm';
+  const vis = S.rows.filter(r => !r.kind || r.kind !== 'note');
+  const groups = '<optgroup label="Encabezados">' + ADD_HEADS.map(x => '<option value="h|' + esc(x) + '">' + esc(x) + '</option>').join('') + '<option value="h|">Otro encabezado…</option></optgroup>' +
+    '<optgroup label="Momentos con canto">' + ADD_MOMS.map(x => '<option value="s|' + esc(x) + '">' + esc(x) + '</option>').join('') + '<option value="s|">Otro…</option></optgroup>' +
+    '<optgroup label="Lecturas y oraciones">' + ADD_READS.map(x => '<option value="r|' + esc(x) + '">' + esc(x) + '</option>').join('') + '</optgroup>';
+  const after = '<option value="__end">Al final</option><option value="__start">Al principio</option>' + vis.map(r => '<option value="' + esc(r.key) + '">Después de: ' + esc(r.head ? rowLabel(r) : r.label) + '</option>').join('');
+  m.innerHTML = '<div class="mbox"><div class="mhead"><strong>' + (ex ? 'Cambiar nombre' : 'Añadir momento o encabezado') + '</strong><button class="btn" id="mx">Cerrar</button></div><div class="mbody addm">' +
+    (ex ? '<label class="f">Mostrar como<input id="amName" value="' + esc(ex.label) + '" autocomplete="off"></label><p class="msg">Solo cambia el nombre en esta Misa. El original: ' + esc(ex.orig || ex.label) + '</p>' :
+    '<label class="f">Momento litúrgico o encabezado<select id="amSel">' + groups + '</select></label>' +
+    '<label class="f" id="amNameL" style="display:none">Nombre<input id="amName" placeholder="Escribe el nombre" autocomplete="off"></label>' +
+    '<p class="msg">Se añade al final. Después escribe o sube el canto ahí mismo, y muévelo con ↑ ↓ si hace falta.</p>') +
+    '<div class="tplbar"><button class="btn gold" id="amOk">Guardar</button></div></div></div>';
+  document.body.appendChild(m);
+  m.onclick = ev => { if (ev.target === m || ev.target.id === 'mx') m.remove(); };
+  const sel = m.querySelector('#amSel');
+  const upd = () => { if (!sel) return; const v = sel.value.split('|')[1]; m.querySelector('#amNameL').style.display = v ? 'none' : ''; if (!v) m.querySelector('#amName').focus(); };
+  if (sel) { sel.value = 's|Canto'; sel.onchange = upd; upd(); }
+  m.querySelector('#amOk').onclick = () => {
+    const name = m.querySelector('#amName').value.trim();
+    const e = edOf();
+    if (ex) { if (name && name !== (ex.orig || ex.label)) e.names[ex.key] = name; else delete e.names[ex.key]; rebuildCur(); changed(); m.remove(); return; }
+    const [k, v] = sel.value.split('|'); const nm = v || name;
+    if (!nm) { toast('Escribe el nombre del momento'); return; }
+    const id = Date.now().toString(36);
+    const lastV = viewRows().slice(-1)[0];
+    e.add.push({ id, name: nm, head: k === 'h' ? 1 : 0, read: k === 'r' ? 1 : 0, ref: '', after: k === 'h' || !lastV ? '__end' : lastV.key });
+    if (k === 's') S.open.add('a_' + id);
+    rebuildCur(); changed(); m.remove(); toast(k === 'h' ? 'Encabezado añadido (se ve en «Esquema completo» y en el PDF)' : 'Momento añadido: escribe o sube el canto');
+    if (k === 's') setTimeout(() => { const el = document.querySelector('[data-row="a_' + id + '"]'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); const inp = el.querySelector('form.add input'); if (inp) inp.focus({ preventScroll: true }); } }, 60);
+  };
+}
+function rowTools(r) {
+  if (!S.canEdit || r.head) return '';
+  const vis = viewRows(), i = vis.findIndex(x => x.key === r.key);
+  const up = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l-7 7h4.5v7h5v-7H19z"/></svg>', dn = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19l7-7h-4.5V5h-5v7H5z"/></svg>';
+  return '<div class="rtools"><span class="rtl">Orden</span><div class="rmove" role="group" aria-label="Mover en el esquema"><button data-rop="up" data-k="' + esc(r.key) + '"' + (i <= 0 ? ' disabled' : '') + ' aria-label="Mover arriba">' + up + '<span>Arriba</span></button><button data-rop="down" data-k="' + esc(r.key) + '"' + (i >= vis.length - 1 ? ' disabled' : '') + ' aria-label="Mover abajo">' + dn + '<span>Abajo</span></button></div>' +
+    '<button class="rbtn" data-rop="ren" data-k="' + esc(r.key) + '">✎ Nombre</button><button class="rbtn rdel" data-rop="del" data-k="' + esc(r.key) + '">Quitar</button></div>';
+}
+function rowOp(op, key) {
+  const e = edOf();
+  if (op === 'up' || op === 'down') return moveRow(key, op === 'up' ? -1 : 1);
+  if (op === 'ren') return addMomentDialog(key);
+  if (op === 'del') {
+    const ai = e.add.findIndex(a => 'a_' + a.id === key);
+    if (ai >= 0) e.add.splice(ai, 1); else e.hide[key] = 1;
+    delete S.sel.rows[key]; S.open.delete(key); rebuildCur(); changed();
+    toast('Quitado de esta Misa · «Restaurar esquema» lo devuelve');
+  }
+}
+function savePref(T) {
+  S.pref = T; lsSet('magnificat:pref', JSON.stringify(T));
+  if (S.db) S.db.doc('pref/esquema').set(JSON.parse(JSON.stringify(T))).catch(e => toast('No se pudo guardar tu esquema: ' + ((e && e.message) || 'error')));
+}
+function rebuildCur() { if (S.cur) { S.rows = buildRows(S.cur, S.sel && S.sel.tpl, S.sel && S.sel.ed); computeDays(); } }
+function tplEditor() {
+  const fromMass = !!(S.cur && S.sel && S.canEdit);
+  let scope = fromMass && S.sel.tpl ? 'misa' : 'todas';
+  let T = JSON.parse(JSON.stringify((scope === 'misa' ? S.sel.tpl : S.pref) || defTpl()));
+  const m = document.createElement('div'); m.className = 'modal tplm';
+  m.innerHTML = '<div class="mbox"><div class="mhead"><strong>Personalizar esquema</strong><button class="btn" id="mx">Cerrar</button></div><div class="mbody" id="tplb"></div></div>';
+  document.body.appendChild(m);
+  m.onclick = ev => { if (ev.target === m || ev.target.id === 'mx') m.remove(); };
+  const B = m.querySelector('#tplb');
+  const opts = (sel) => '<option value="__start"' + (sel === '__start' ? ' selected' : '') + '>Al principio</option>' + MOMENTS.map(x => '<option value="' + x[0] + '"' + (sel === x[0] ? ' selected' : '') + '>Después de: ' + esc((T.m[x[0]] && T.m[x[0]].name) || x[1]) + '</option>').join('') + '<option value="__end"' + (sel === '__end' || !sel ? ' selected' : '') + '>Al final</option>';
+  const draw = () => {
+    T.m = T.m || {}; T.custom = T.custom || []; T.pdf = Object.assign({ autor: true, yt: true, heads: true }, T.pdf || {});
+    let h = '';
+    if (fromMass) h += '<div class="tplscope" role="group" aria-label="Aplicar a"><button data-scope="todas" aria-pressed="' + (scope === 'todas') + '">Todas mis Misas</button><button data-scope="misa" aria-pressed="' + (scope === 'misa') + '">Solo esta Misa</button></div>' +
+      '<p class="msg">' + (scope === 'todas' ? 'Este es tu esquema predeterminado: se usa en cada Misa que prepares.' : 'Cambios solo para «' + esc(celHeading().title) + '». Las demás Misas siguen con tu esquema predeterminado.') + '</p>';
+    else h += '<p class="msg">Este es tu esquema predeterminado: se usa en cada Misa que prepares. Para una Misa especial, ábrela y escoge «Solo esta Misa».</p>';
+    h += '<h3 class="tplh">Momentos de la Misa</h3><p class="msg">Marca los que quieres en tu esquema, cámbiales el nombre si quieres y escoge cuántos cantos lleva cada uno.</p><div class="tpll">';
+    h += MOMENTS.map(x => { const st = T.m[x[0]] || {}; const on = momOn(T, x[0]);
+      return '<div class="tplr' + (on ? '' : ' off') + '"><label class="tplc"><input type="checkbox" data-on="' + x[0] + '"' + (on ? ' checked' : '') + '><span>' + esc(x[1]) + '</span></label>' +
+        '<input class="tpln" data-name="' + x[0] + '" placeholder="Mostrar como…" value="' + esc(st.name || '') + '" autocomplete="off">' +
+        (x[3] ? '<select data-n="' + x[0] + '" aria-label="Cantos">' + [1, 2, 3].map(k => '<option value="' + k + '"' + ((st.n || 1) === k ? ' selected' : '') + '>' + k + (k === 1 ? ' canto' : ' cantos') + '</option>').join('') + '</select>' : '<span class="tpl1">1 canto</span>') + '</div>'; }).join('');
+    h += '</div><h3 class="tplh">Momentos propios</h3><p class="msg">Por ejemplo: Himno a la Virgen, Canto a San José, Bendición de los niños…</p><div class="tpll">';
+    h += T.custom.map((cu, i) => '<div class="tplr cu"><input class="tpln" data-cn="' + i + '" value="' + esc(cu.name || '') + '" placeholder="Nombre del momento" autocomplete="off"><select data-ca="' + i + '" aria-label="Lugar">' + opts(cu.after) + '</select><button class="btn sm" data-cdel="' + i + '" aria-label="Quitar">Quitar</button></div>').join('');
+    h += '</div><button class="btn sm" id="tplAdd">+ Agregar momento</button>';
+    h += '<h3 class="tplh">En el PDF del esquema</h3><div class="tplpdf">' + [['autor', 'Nombres de los compositores'], ['yt', 'Enlaces de YouTube'], ['heads', 'Encabezados (Ritos iniciales, Liturgia de la Palabra…)']].map(([k, l]) => '<label class="tplc"><input type="checkbox" data-pdf="' + k + '"' + (T.pdf[k] ? ' checked' : '') + '><span>' + l + '</span></label>').join('') + '</div>';
+    h += '<div class="tplbar"><button class="btn gold" id="tplSave">Guardar cambios</button><button class="btn" id="tplReset">' + (scope === 'misa' ? 'Usar mi esquema predeterminado' : 'Volver a lo predeterminado') + '</button></div>';
+    B.innerHTML = h;
+    B.querySelectorAll('[data-scope]').forEach(b => b.onclick = () => { if (b.dataset.scope === scope) return; scope = b.dataset.scope; T = JSON.parse(JSON.stringify((scope === 'misa' ? (S.sel.tpl || S.pref) : S.pref) || defTpl())); draw(); });
+    B.querySelectorAll('[data-on]').forEach(i => i.onchange = () => { const k = i.dataset.on; T.m[k] = Object.assign({}, T.m[k], { on: i.checked }); i.closest('.tplr').classList.toggle('off', !i.checked); });
+    B.querySelectorAll('[data-name]').forEach(i => i.oninput = () => { const k = i.dataset.name; T.m[k] = Object.assign({}, T.m[k], { name: i.value.trim() }); });
+    B.querySelectorAll('[data-n]').forEach(i => i.onchange = () => { const k = i.dataset.n; T.m[k] = Object.assign({}, T.m[k], { n: +i.value }); });
+    B.querySelectorAll('[data-cn]').forEach(i => i.oninput = () => { T.custom[+i.dataset.cn].name = i.value.trim(); });
+    B.querySelectorAll('[data-ca]').forEach(i => i.onchange = () => { T.custom[+i.dataset.ca].after = i.value; });
+    B.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { T.custom.splice(+b.dataset.cdel, 1); draw(); });
+    B.querySelectorAll('[data-pdf]').forEach(i => i.onchange = () => { T.pdf[i.dataset.pdf] = i.checked; });
+    B.querySelector('#tplAdd').onclick = () => { T.custom.push({ id: Date.now().toString(36), name: '', after: 'entrada' }); draw(); const ins = B.querySelectorAll('[data-cn]'); if (ins.length) ins[ins.length - 1].focus(); };
+    B.querySelector('#tplReset').onclick = () => {
+      if (scope === 'misa') { delete S.sel.tpl; rebuildCur(); changed(); m.remove(); toast('Esta Misa usa otra vez tu esquema predeterminado'); return; }
+      T = defTpl(); draw(); toast('Toca «Guardar cambios» para usar el esquema del libro');
+    };
+    B.querySelector('#tplSave').onclick = () => {
+      T.custom = T.custom.filter(cu => cu.name);
+      if (scope === 'misa') { S.sel.tpl = JSON.parse(JSON.stringify(T)); rebuildCur(); changed(); toast('Esquema de esta Misa guardado'); }
+      else { savePref(T); if (S.cur) { rebuildCur(); keepScroll(render); } toast('Tu esquema predeterminado quedó guardado'); }
+      m.remove();
+    };
+  };
+  draw();
 }
 function rowLabel(r) { return r.head ? titleCase(r.label) : r.label; }
 function shortLabel(r) {
@@ -1230,6 +1469,7 @@ async function aiSaludo() {
 }
 /* ---------- ▶ Escuchar en YouTube ---------- */
 S.ytv = {};
+try { S.pref = JSON.parse(localStorage.getItem('magnificat:pref') || 'null'); } catch (e) { S.pref = null; }
 const YTSTOP = new Set('de la el los las lo y e en a mi tu su sus del al que con por para un una o oh se me te nos es'.split(' '));
 function ytTok(s) { return slugK(String(s || '').replace(/&#39;|&quot;|&amp;/g, ' ')).split(' ').filter(w => w.length > 1 && !YTSTOP.has(w)); }
 function ytParts(ch) {
@@ -1557,7 +1797,7 @@ function body(c) {
     '<label class="f sal">Saludo inicial <small>' + (S.sel.saludo ? 'escrito por ti' : 'se arma solo con la hora, el celebrante, el tiempo y el canto de entrada') + '</small><textarea id="m_saludo" rows="5"' + (ed ? '' : ' readonly') + '>' + esc(S.sel.saludo || autoSaludo()) + '</textarea></label>' +
     (ed && S.aiOk ? '<div class="aibox"><button class="btn sm ai" id="bSalAI"' + (S.salBusy ? ' disabled' : '') + '>' + (S.salBusy ? 'Escribiendo…' : '✦ Escribir otro saludo') + '</button>' + (S.salErr ? '<p class="msg err">' + esc(S.salErr) + '</p>' : '') + '</div>' : '') +
     (ed && S.sel.saludo ? '<button class="lnk" id="bSalAuto">Volver al saludo automático</button>' : '') + '<p class="msg" style="margin:4px 0 0">Sale en la primera página de «Ver partituras en orden».</p></details></section>';
-  const bigRows = S.rows.filter(r => !r.head && ((r.kind === 'song' && (r.sec != null || r.day)) || (r.slot && r.all && r.all.length)));
+  const bigRows = S.rows.filter(r => !r.head && ((r.kind === 'song' && (r.sec != null || r.day || r.custom)) || (r.slot && r.all && r.all.length)));
   const nsel = bigRows.filter(r => eff(r).length).length, nsong = bigRows.length;
   const pct = nsong ? Math.round(nsel / nsong * 100) : 0;
   const ro = ed ? '' : '<p class="ro">Estás viendo la selección. Solo quien prepara la Misa puede cambiarla.</p>';
@@ -1566,9 +1806,9 @@ function body(c) {
   const list = full ? S.rows.map(rowHTML).join('') : bigRows.map(rowHTML).join('');
   const syncNote = window.magnificatAuth && !window.magnificatAuth.user() ? '<button class="syncn" id="bSyncN">Inicia sesión para sincronizar tu teléfono y tu tableta ›</button>' : '';
   return '<main class="gut">' + syncNote + heroHTML(c) +
-    '<div class="tools2"><button class="btn ghost" id="bFull">' + (full ? 'Solo cantos' : 'Esquema completo') + '</button>' + (ed ? (c.tipo === 'exq' ? '<button class="btn ghost" id="bExqEd">' + ico('candle') + 'Datos del funeral</button>' : '') + '<button class="btn ghost" id="bExqNew">' + ico('candle') + 'Nueva Misa de exequias</button>' : '') + '</div>' + ro +
+    '<div class="tools2">' + (ed ? '<button class="btn ghost" id="bTpl">⚙ Personalizar esquema</button>' : '') + '<button class="btn ghost" id="bFull">' + (full ? 'Solo cantos' : 'Esquema completo') + '</button>' + (ed ? (c.tipo === 'exq' ? '<button class="btn ghost" id="bExqEd">' + ico('candle') + 'Datos del funeral</button>' : '') + '<button class="btn ghost" id="bExqNew">' + ico('candle') + 'Nueva Misa de exequias</button>' : '') + '</div>' + ro +
     meta + '<div class="selh"><h2>Selección Musical</h2><span>' + nsel + ' de ' + nsong + ' seleccionados</span></div><div class="pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
-    '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' + saveBarHTML() +
+    '<div class="esq' + (full ? ' full' : '') + '">' + list + '</div>' + (ed ? '<div class="addbar"><button class="btn" id="bAddM">+ Añadir momento o encabezado</button>' + (S.sel.ed && (S.sel.ed.add && S.sel.ed.add.length || S.sel.ed.order || Object.keys(S.sel.ed.hide || {}).length || Object.keys(S.sel.ed.names || {}).length) ? '<button class="lnk" id="bEdReset">Restaurar esquema de esta Misa</button>' : '') + '</div>' : '') + saveBarHTML() +
     '<button class="btn gold wide" id="bPdf">' + ico('book') + 'Descargar esquema (PDF)</button>' +
     (S.canEdit ? '<div class="acts2"><button class="btn copyb" id="bCopy">Copiar a otra Misa…</button></div>' : '') +
     '<div class="foot"><button class="lnk" id="bExpand">' + (S.open.size ? 'Cerrar todo' : 'Abrir todo') + '</button></div>' + reads + '</main>';
@@ -1648,7 +1888,8 @@ function rowHTML(r) {
   }
   const canAtt = (r.kind === 'song' && (!r.lec || r.lec === 'aclamacion')) || !!r.slot;
   if (ed) v += '<form class="add" data-add="' + esc(r.key) + '"><input placeholder="' + (r.lec === 'aclamacion' ? 'Otra cita, o el Aleluya cantado (título y número)…' : r.lec ? 'Escribir otra cita…' : r.kind === 'read' ? 'Lector o nota' : (r.kind === 'song' || r.slot) ? 'Escribir otro canto (título y número)…' : 'Escribir…') + '" aria-label="Escribir en ' + esc(r.label) + '" autocomplete="off">' + (canAtt ? '<label class="btn sm att" title="Subir un PDF o una foto (partitura, hoja con acordes o letra)">' + ico('clip') + '<span>Subir</span><input type="file" class="vh" accept="application/pdf,image/*" data-att="' + esc(r.key) + '"></label>' : '') + '</form>' + (canAtt ? '<p class="atth">Escribe el número (por ejemplo 297) o parte del título para buscarlo en Flor y Canto. Para agregar un PDF o una foto, escribe el nombre y toca «Subir».</p>' : '') + (canAtt ? '<div class="tsug" data-for="' + esc(r.key) + '"></div>' : '') + numPickHTML(r);
-  const big = (r.kind === 'song' && (sec || r.day)) || !!(r.slot && r.all && r.all.length);
+  const big = (r.kind === 'song' && (sec || r.day || r.custom)) || !!(r.slot && r.all && r.all.length);
+  if (big || r.added) v += rowTools(r);
   if (big) {
     const open = S.open.has(r.key);
     const sub = [r.cite, r.slot ? misaName().trim() : '', sec ? (sec.songs.length + (r.day ? 1 : 0)) + (r.lec ? ' opciones' : ' sugerencias') : ''].filter(Boolean).join(' · ');
@@ -1703,6 +1944,7 @@ function setup() {
   const ryaYears = Object.keys(S.ryaDb || {}).filter(y => S.ryaDb[y]);
   const states = [lycs.length > 0, !!S.ryaLocal, !!S.fc, !!S.fc3, !!tp];
   const nOk = states.filter(Boolean).length;
+  if (ed) h += '<div class="card tplcard"><div><h3>Mi esquema</h3><p>Escoge los momentos que llevan tus Misas, cómo se llaman y cuántos cantos lleva cada uno. Se usa cada vez que preparas una Misa.</p></div><button class="btn" id="bTpl2">⚙ Personalizar esquema</button></div>';
   h += '<div class="bkhead"><h2>Biblioteca</h2><p>' + nOk + ' de 5 libros listos en este dispositivo</p><div class="bkdots" aria-hidden="true">' + states.map(x => '<i class="' + (x ? 'on' : '') + '"></i>').join('') + '</div></div>';
   // libros del año
   h += '<h3 class="bkgrp">Libros del año <small>Cámbialos cada año litúrgico</small></h3><div class="bkgrid">';
@@ -1755,6 +1997,11 @@ function wire() {
   const ht = $('#htiempo'); if (ht) ht.onchange = () => { S.htiempo = ht.value; render(); };
   const bsv = $('#bSave'); if (bsv) bsv.onclick = saveToHist;
   const bat = $('#bAllScTop'); if (bat) bat.onclick = showAllScores;
+  const btp = $('#bTpl'); if (btp) btp.onclick = tplEditor;
+  const bam = $('#bAddM'); if (bam) bam.onclick = () => addMomentDialog();
+  const ber = $('#bEdReset'); if (ber) ber.onclick = () => { const e = S.sel.ed || {}; (e.add || []).forEach(a => { delete S.sel.rows['a_' + a.id]; }); delete S.sel.ed; rebuildCur(); changed(); toast('Esquema de esta Misa restaurado'); };
+  document.querySelectorAll('[data-rop]').forEach(b => b.onclick = ev => { ev.stopPropagation(); rowOp(b.dataset.rop, b.dataset.k); });
+  const btp2 = $('#bTpl2'); if (btp2) btp2.onclick = tplEditor;
   const brs = $('#bRes'); if (brs) brs.onclick = () => { S.resOpen = !S.resOpen; S.resEdit = false; keepScroll(render); };
   const bre = $('#bResEd'); if (bre) bre.onclick = () => { S.resEdit = !S.resEdit; keepScroll(render); };
   const mre = $('#m_resumen'); if (mre) mre.oninput = () => { const v = mre.value; S.sel.resumen = v.trim() && v.trim() !== autoResumen().trim() ? v : ''; changed(true); };
@@ -1920,6 +2167,7 @@ async function openCel(id) {
   S.cur = c; S.rows = buildRows(c); S.showAll = false; S.dirty = false;
   S.more = null; S.open = new Set();
   S.sel = normSel(S.mem['sel:' + id] ? JSON.parse(JSON.stringify(S.mem['sel:' + id])) : emptySel());
+  S.rows = buildRows(c, S.sel.tpl, S.sel.ed);
   computeDays();
   lsSet('selmus:last', id);
   render();
@@ -1929,9 +2177,10 @@ async function openCel(id) {
       if (snap.metadata && snap.metadata.hasPendingWrites) return;
       const d = snap.exists ? JSON.parse(JSON.stringify(snap.data())) : emptySel();
       const next = normSel(Object.assign(emptySel(), d));
-      if (JSON.stringify(next.rows) === JSON.stringify(S.sel.rows) && JSON.stringify(next.yt || {}) === JSON.stringify(S.sel.yt || {}) && next.misa === S.sel.misa && next.misaId === S.sel.misaId && next.hora === S.sel.hora && next.ministro === S.sel.ministro && (next.saludo || '') === (S.sel.saludo || '') && (next.resumen || '') === (S.sel.resumen || '') && !!next.resumenOn === !!S.sel.resumenOn && (next.savedAt || 0) === (S.sel.savedAt || 0)) return;
+      if (JSON.stringify(next.rows) === JSON.stringify(S.sel.rows) && JSON.stringify(next.yt || {}) === JSON.stringify(S.sel.yt || {}) && next.misa === S.sel.misa && next.misaId === S.sel.misaId && next.hora === S.sel.hora && next.ministro === S.sel.ministro && (next.saludo || '') === (S.sel.saludo || '') && (next.resumen || '') === (S.sel.resumen || '') && !!next.resumenOn === !!S.sel.resumenOn && (next.savedAt || 0) === (S.sel.savedAt || 0) && JSON.stringify(next.tpl || null) === JSON.stringify(S.sel.tpl || null) && JSON.stringify(next.ed || null) === JSON.stringify(S.sel.ed || null)) return;
       const ae = document.activeElement; const focusId = ae && ae.id;
-      S.sel = next; computeDays(); render();
+      const tch = JSON.stringify(next.tpl || null) !== JSON.stringify(S.sel.tpl || null) || JSON.stringify(next.ed || null) !== JSON.stringify(S.sel.ed || null);
+      S.sel = next; if (tch) S.rows = buildRows(S.cur, S.sel.tpl, S.sel.ed); computeDays(); render();
       if (focusId && $('#' + focusId)) $('#' + focusId).focus();
     }, () => {});
   }
@@ -2092,7 +2341,7 @@ function exqDialog(edit) {
       if (edit) {
         const nc = S.celCache[id];
         if (S.cur.outline !== nc.outline && d.forma !== c.forma) {
-          const om = rowsMap(S.rows), nr = buildRows(nc), nm = rowsMap(nr), rr = {};
+          const om = rowsMap(S.rows), nr = buildRows(nc, S.sel && S.sel.tpl, S.sel && S.sel.ed), nm = rowsMap(nr), rr = {};
           Object.keys(nm).forEach(k => { if (om[k] && S.sel.rows[om[k].key]) rr[nm[k].key] = S.sel.rows[om[k].key]; });
           S.sel.rows = rr; S.rows = nr;
         }
@@ -2631,7 +2880,7 @@ function plainText() {
   return t.replace(/\n_[^\n]*_\n(?=\n|$)/g, '\n').trim() + '\n\nFC4 = Flor y Canto, 4ª edición' + (S.rows.some(r => eff(r).some(ch => ch.f3)) ? '\nFC3 = Flor y Canto, 3ª edición' : '');
 }
 /* ---------- copiar la selección a otra Misa ---------- */
-function rowMapKey(r, nth) { const base = r.slot ? 'slot:' + r.slot : norm(r.label).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim(); nth[base] = (nth[base] || 0) + 1; return base + '#' + nth[base]; }
+function rowMapKey(r, nth) { const base = r.slot ? 'slot:' + r.slot : norm(r.orig || r.label).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim(); nth[base] = (nth[base] || 0) + 1; return base + '#' + nth[base]; }
 function rowsMap(rows) { const nth = {}, m = {}; rows.forEach(r => { if (r.head || r.kind === 'note') return; m[rowMapKey(r, nth)] = r; }); return m; }
 function isDayRow(r) { return /^(salmo responsorial|aclamacion antes|secuencia)/.test(norm(r.label)); }
 function copyCat(r, mode, exq) {
@@ -2764,6 +3013,8 @@ async function exportPDF() {
     const need = n => { if (y - n < M + 20) newPage(false); };
     S.rows.forEach(r => {
       if (r.head && r.sub) { need(60); page.drawText(safe(r.label, B), { x: M, y, size: 9.5, font: B, color: mute }); y -= 15; return; }
+      const TP = Object.assign({ autor: true, yt: true, heads: true }, tplNow().pdf || {});
+      if (r.head && !TP.heads) return;
       if (r.head) { need(70); y -= 8; page.drawText(safe(rowLabel(r).toUpperCase(), B), { x: M, y, size: 9.5, font: B, color: col }); y -= 6; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: .8, color: col }); y -= 14; return; }
       if (r.optional && !eff(r).length) return;
       if (r.kind === 'note') { const ls = wrap(r.label, I, 8.5, W - 2 * M); need(ls.length * 11 + 4); ls.forEach(l => { page.drawText(l, { x: M, y, size: 8.5, font: I, color: mute }); y -= 11; }); y -= 3; return; }
@@ -2776,7 +3027,8 @@ async function exportPDF() {
           : (r.kind === 'ord' && !misaSel() && misaName().trim() ? [{ t: misaName().trim(), a: '', ref: '' }] : []);
         const LBW = 150, NW = 150, VX = M + LBW, VW = W - M - NW - 10 - VX;
         const lab = wrap(r.label, B, 10.5, LBW - 12);
-        const blocks = items.map(it => { const tl = wrap(it.t, F, 11, VW); const al = it.a ? wrap(it.a, F, 8.5, VW) : []; return { it, tl, al, h: tl.length * 13.5 + al.length * 10.5 + (it.url ? 12 : 0) + 5 }; });
+        if (!TP.yt) items.forEach(it => { it.url = ''; });
+        const blocks = items.map(it => { const tl = wrap(it.t, F, 11, VW); const al = it.a && TP.autor ? wrap(it.a, F, 8.5, VW) : []; return { it, tl, al, h: tl.length * 13.5 + al.length * 10.5 + (it.url ? 12 : 0) + 5 }; });
         const bodyH = Math.max(lab.length * 13, blocks.reduce((a, b) => a + b.h, 0) || 14);
         need(bodyH + 12);
         const y0 = y;
@@ -2851,6 +3103,7 @@ async function start() {
   if (!db) { S.ready = true; render(); return; }
   let first = true;
   const timer = setTimeout(() => { if (first) { S.ready = true; render(); toast('No se pueden leer los datos todavía'); } }, 10000);
+  db.doc('pref/esquema').onSnapshot(sn => { if (!sn.exists) return; const d = sn.data() || {}; if (JSON.stringify(d) === JSON.stringify(S.pref || null)) return; S.pref = d; lsSet('magnificat:pref', JSON.stringify(d)); if (S.cur && !(S.sel && S.sel.tpl)) { rebuildCur(); keepScroll(render); } }, () => {});
   db.doc('ytv/index').onSnapshot(sn => { if (sn.exists) S.ytv = Object.assign({}, (sn.data() || {}).m || {}, S.ytv); }, () => {});
   db.collection('rya').onSnapshot(snap => { S.ryaDb = {}; snap.docs.forEach(d => { S.ryaDb[d.id] = d.data().pages; }); if (S.cur) { computeDays(); keepScroll(render); } }, () => {});
   db.collection('sel').onSnapshot(snap => { S.sels = {}; snap.docs.forEach(d => { S.sels[d.id] = d.data(); }); if (S.tab === 'hist') render(); }, () => {});
