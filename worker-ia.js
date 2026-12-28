@@ -64,10 +64,10 @@ export default {
       const c = d.canto || {};
       const vids = Array.isArray(d.videos) ? d.videos.slice(0, 20).map((v, i) => `${i + 1}. id=${cut(v.id, 20)} | título: ${cut(v.title, 160)} | canal: ${cut(v.channel, 80)}${v.desc ? ' | descripción: ' + cut(v.desc, 200) : ''}`).join('\n') : '';
       if (!vids) return json({ id: '' });
-      const ficha = [`Canto: ${cut(c.titulo, 160)}`, c.compositor ? `Compositor/autor: ${cut(c.compositor, 120)}` : '', c.misa ? `Parte de la misa cantada: ${cut(c.misa, 80)}` : '', c.numero ? `Número: ${cut(c.numero, 20)}` : '', c.libro ? `Libro: ${cut(c.libro, 80)}` : '', c.otros ? `Otros datos: ${cut(c.otros, 160)}` : ''].filter(Boolean).join('\n');
+      const ficha = [`Canto: ${cut(c.titulo, 160)}`, c.compositor ? `Compositor/autor: ${cut(c.compositor, 120)}` : '', c.misa ? `Parte de la misa cantada: ${cut(c.misa, 80)}` : '', c.numero ? `Número: ${cut(c.numero, 20)}` : '', c.libro ? `Libro: ${cut(c.libro, 80)}` : '', c.otros ? `Otros datos: ${cut(c.otros, 500)}` : ''].filter(Boolean).join('\n');
       const ask = `${ficha}\n\nVideos encontrados en YouTube:\n${vids}\n\nEscoge el video que es ESTE mismo canto (mismo título y, si se conoce, mismo compositor o misa). ` +
         (c.ocp ? 'El canto es de un libro de OCP (Flor y Canto / Responde y Aclama): si hay una versión del canal de OCP del mismo canto, prefiérela. ' : '') +
-        'Si el compositor aparece en el título, el canal o la descripción, es una señal fuerte. No escojas un canto distinto con el mismo nombre de otro compositor o de otra misa. ' +
+        'Si el compositor aparece en el título, el canal o la descripción, es una señal fuerte. Si hay varios videos del mismo compositor y del mismo salmo, escoge el que tiene la misma antífona o estribillo que el texto de la partitura (puede estar traducida con otras palabras). No escojas un canto distinto con el mismo nombre de otro compositor o de otra misa. ' +
         'Responde SOLO con JSON: {"id":"<id del video o vacío si ninguno es este canto>","seguro":true|false}';
       const t = await claude(env, 'Eres un músico litúrgico que identifica cantos con precisión. Respondes solo JSON válido.', ask, 120);
       if (t.error) return json(t, 502);
