@@ -37,9 +37,41 @@ export default {
       const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&relevanceLanguage=es&q=' + encodeURIComponent(q) + '&key=' + env.YOUTUBE_API_KEY;
       const yr = await fetch(u); const yj = await yr.json().catch(() => ({}));
       if (!yr.ok) return json({ error: 'YouTube respondió ' + yr.status, detalle: JSON.stringify(yj).slice(0, 300) }, 502);
-      const items = (yj.items || []).filter(x => x.id && x.id.videoId).map(x => ({ id: x.id.videoId, title: (x.snippet && x.snippet.title) || '', channel: (x.snippet && x.snippet.channelTitle) || '' }));
+      const items = (yj.items || []).filter(x => x.id && x.id.videoId).map(x => ({ id: x.id.videoId, title: (x.snippet && x.snippet.title) || '', channel: (x.snippet && x.snippet.channelTitle) || '', desc: ((x.snippet && x.snippet.description) || '').slice(0, 200) }));
       if (!items.length) return json({ id: '', items: [] });
       return json({ id: items[0].id, title: items[0].title, channel: items[0].channel, items });
+    }
+
+    // Leer una partitura, letra con acordes o tablatura (texto de la primera página o una foto)
+    if (d.accion === 'partitura') {
+      const texto = cut(d.texto, 4000);
+      const img = typeof d.imagen === 'string' && /^[A-Za-z0-9+/=]+$/.test(d.imagen.slice(0, 200)) ? d.imagen.slice(0, 2000000) : '';
+      if (!texto && !img) return json({ error: 'Falta el texto o la imagen' }, 400);
+      const ask = 'Esto es la primera página de una partitura, una hoja con letra y acordes o una tablatura de un canto litúrgico. ' +
+        'Extrae los datos para buscar el canto en YouTube. Responde SOLO con JSON, sin texto extra: ' +
+        '{"titulo":"","compositor":"","letra":"","numero":"","libro":"","otros":""}. ' +
+        'compositor = quien compuso la música (o el autor si solo hay uno); letra = autor del texto si es distinto; numero = número del canto en su himnario o libro si aparece; ' +
+        'libro = nombre del himnario, colección o editorial si aparece (por ejemplo Flor y Canto, Cantos del Pueblo de Dios, OCP, GIA, WLP); otros = otras palabras útiles (salmo y número, idioma, bilingüe). ' +
+        'Deja vacío lo que no aparezca. No inventes.' + (texto ? '\n\nTexto de la página:\n' + texto : '');
+      const content = img ? [{ type: 'image', source: { type: 'base64', media_type: d.tipo === 'image/png' ? 'image/png' : 'image/jpeg', data: img } }, { type: 'text', text: ask }] : ask;
+      const t = await claude(env, 'Lees partituras y hojas de cantos con precisión. Respondes solo JSON válido.', content, 400);
+      if (t.error) return json(t, 502);
+      try { return json(JSON.parse((t.text.match(/\{[\s\S]*\}/) || ['{}'])[0])); } catch (e) { return json({}); }
+    }
+
+    // Escoger el mejor video de YouTube para un canto
+    if (d.accion === 'elegir') {
+      const c = d.canto || {};
+      const vids = Array.isArray(d.videos) ? d.videos.slice(0, 20).map((v, i) => `${i + 1}. id=${cut(v.id, 20)} | título: ${cut(v.title, 160)} | canal: ${cut(v.channel, 80)}${v.desc ? ' | descripción: ' + cut(v.desc, 200) : ''}`).join('\n') : '';
+      if (!vids) return json({ id: '' });
+      const ficha = [`Canto: ${cut(c.titulo, 160)}`, c.compositor ? `Compositor/autor: ${cut(c.compositor, 120)}` : '', c.misa ? `Parte de la misa cantada: ${cut(c.misa, 80)}` : '', c.numero ? `Número: ${cut(c.numero, 20)}` : '', c.libro ? `Libro: ${cut(c.libro, 80)}` : '', c.otros ? `Otros datos: ${cut(c.otros, 160)}` : ''].filter(Boolean).join('\n');
+      const ask = `${ficha}\n\nVideos encontrados en YouTube:\n${vids}\n\nEscoge el video que es ESTE mismo canto (mismo título y, si se conoce, mismo compositor o misa). ` +
+        (c.ocp ? 'El canto es de un libro de OCP (Flor y Canto / Responde y Aclama): si hay una versión del canal de OCP del mismo canto, prefiérela. ' : '') +
+        'Si el compositor aparece en el título, el canal o la descripción, es una señal fuerte. No escojas un canto distinto con el mismo nombre de otro compositor o de otra misa. ' +
+        'Responde SOLO con JSON: {"id":"<id del video o vacío si ninguno es este canto>","seguro":true|false}';
+      const t = await claude(env, 'Eres un músico litúrgico que identifica cantos con precisión. Respondes solo JSON válido.', ask, 120);
+      if (t.error) return json(t, 502);
+      try { return json(JSON.parse((t.text.match(/\{[\s\S]*\}/) || ['{}'])[0])); } catch (e) { return json({ id: '' }); }
     }
 
     // Saludo inicial
