@@ -329,7 +329,8 @@ body:has(form.add input:focus) .savebar:not(.ok){position:static;box-shadow:none
 .numpick>p{margin:0 0 8px;font-weight:600}
 .npb{display:flex;width:100%;align-items:baseline;gap:10px;text-align:left;padding:10px 12px;margin:0 0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
 .npb b{flex:0 0 auto;font-weight:800}.npb span{flex:1;min-width:0}
-.ot .ytl{display:inline-block;margin-top:4px;font-size:13.5px;font-weight:600}
+.ot .ytl{display:block;width:fit-content;margin-top:4px;font-size:13.5px;font-weight:600}
+.chip .ytl{order:9;flex-basis:100%;width:fit-content;font-size:13.5px;font-weight:600;margin-top:2px}
 .aibox{margin:10px 0 4px}.btn.ai{background:linear-gradient(135deg,var(--season),color-mix(in srgb,var(--season) 65%,#000));color:#fff;border-color:transparent}.btn.ai:disabled{opacity:.7}.msg.err{color:#b3261e}
 .rsinc{display:flex;gap:10px;align-items:flex-start;margin:12px 0 6px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--season) 8%,var(--bg));cursor:pointer}
 .rsinc input{width:20px;height:20px;margin-top:2px;accent-color:var(--season);flex:0 0 auto}
@@ -1496,12 +1497,16 @@ function ytSpec(ch) {
   const t0 = ytClean(ch.t), a = (ch.a || '').trim(), n = ch.n ? String(ch.n) : (ch.f3 ? String(ch.f3) : '');
   const book = ch.n ? 'Flor y Canto' : ch.f3 ? 'Flor y Canto' : '';
   if (/^aclamaci[oó]n\b/i.test(t0)) return { kind: 'aclam', core: ['aleluya'], extra: a, qs: ['Aleluya aclamación antes del Evangelio ' + a + ' Responde y Aclama', 'Aleluya ' + a] };
-  let m = /\bsalmo\s*(\d+)\s*[:.,-]?\s*(.*)$/i.exec(t0) || /\bpsalm\s*(\d+)\s*[:.,-]?\s*(.*)$/i.exec(t0);
-  if (m) {
-    const num = m[1], ref = m[2].replace(/^(salmo|psalm)\s*\d+\s*/i, '').replace(/[.:;"“”]+$/g, '').replace(/\bbiling[uü]e\b/gi, '').trim();
+  const sm = /\bsalmo\s*(\d+)/i.exec(t0), pm = /\bpsalm\s*(\d+)/i.exec(t0);
+  if (sm || pm) {
+    const num = (sm || pm)[1], who = a || (ch.ya || '').trim();
+    const rm = /^\s*salmo\s*\d+\s*[:.,-]\s*(.+)$/i.exec(t0);
+    const ref = rm ? rm[1].replace(/[.:;"“”]+$/g, '').trim() : '';
     const refOk = ytTok(ref).length >= 2;
-    return { kind: 'psalm', core: refOk ? [ref] : ['salmo ' + num], extra: a, num,
-      qs: [refOk ? 'Salmo ' + num + ' "' + ref + '" ' + a : 'Salmo ' + num + ' ' + a + ' OCP', refOk ? 'Salmo ' + num + ' ' + ref + ' ' + a : 'Salmo ' + num + ' ' + a + ' Responde y Aclama', 'Salmo ' + num + ' responsorial ' + (refOk ? ref : '')] };
+    const core = refOk ? [ref] : ['salmo ' + num].concat(pm && sm ? ['psalm ' + pm[1]] : pm ? ['psalm ' + num] : []);
+    const qs = refOk ? ['Salmo ' + num + ' "' + ref + '" ' + who, 'Salmo ' + num + ' ' + ref + ' ' + who, 'Salmo ' + num + ' responsorial ' + ref]
+      : [(t0 + ' ' + who).trim(), (sm ? 'Salmo ' + sm[1] : 'Psalm ' + pm[1]) + ' ' + who, pm && sm ? 'Psalm ' + pm[1] + ' ' + who : (sm ? 'Salmo ' + num + ' ' + who + ' OCP' : 'Psalm ' + num + ' responsorial ' + who), (sm ? 'Salmo ' + sm[1] + ' salmo responsorial canto' : 'Psalm ' + pm[1] + ' responsorial psalm')];
+    return { kind: 'psalm', core, extra: who, num, qs };
   }
   const nt = norm(t0), isMisa = /^misa\b|^missa\b/i.test(a) || MISAS.some(x => norm(x[1]) === norm(a));
   const part = YT_PARTS.find(p => p[0].test(nt));
@@ -1531,8 +1536,8 @@ function ytScore(sp, it) {
   else if (sp.kind !== 'psalm' && clen <= 2 && ex.length && ec === 0) ok = false;
   return { ok, ocp, v: cov * 3 + ec * 2 + (ocp ? 1.5 : 0) + numHit, soft: sp.kind === 'part' ? (ec >= 0.5 ? cov * 3 + ec * 2 : 0) : (cov >= 0.5 ? cov * 3 + ec * 2 : 0) };
 }
-function ytCtx(r, ch) { return r && r.day && (ch.file || !/^salmo/i.test(ch.t || '')) && /^salmo responsorial/.test(norm(r.orig || r.label)) ? Object.assign({}, r.day, { a: r.day.a || ch.a || '' }) : ch; }
-function ytKeyOf(ch) { return ('v4-' + slugK(ytClean(ch.t) + ' ' + (ch.a || ch.ya || '') + ' ' + (ch.n || '')).replace(/ /g, '-') || 'x').slice(0, 110); }
+function ytCtx(r, ch) { return ch; }
+function ytKeyOf(ch) { return ('v5-' + slugK(ytClean(ch.t) + ' ' + (ch.a || ch.ya || '') + ' ' + (ch.n || '')).replace(/ /g, '-') || 'x').slice(0, 110); }
 function ytQuery(ch) { return ytSpec(ch).qs[0].replace(/\s+OCP$/, ''); }
 function ytHref(ch) { const v = S.ytv[ytKeyOf(ch)]; return v && v.id ? 'https://www.youtube.com/watch?v=' + v.id : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ytQuery(ch)); }
 function ytIsAclam(r) { return !!r && (r.lec === 'aclamacion' || /^aclamacion antes/.test(norm(r.label))); }
@@ -1544,9 +1549,11 @@ function ytLinkFor(r, ch) {
 }
 function ytServerOk() { return !!(window.MAGNIFICAT_AI_URL && window.magnificatAuth && window.magnificatAuth.user()); }
 async function ytResolve(ch) {
+  ch = Object.assign({}, ch);
   const k = ytKeyOf(ch);
   if (S.ytv[k]) return S.ytv[k];
   if (!ytServerOk()) return null;
+  if (ch.file && !ch.a && !ch.ya) { try { const bl = await getFile(ch.file); const inf = await scoreInfo(new File([bl], 'x.pdf', { type: bl.type || ch.file.type || '' })); if (inf) { ch = Object.assign({}, ch, { ya: inf.who || '' }); if (inf.title && ytTok(ytClean(ch.t)).length < 2) ch.t = inf.title; } } catch (e) {} }
   const sp = ytSpec(ch);
   const items = j => Array.isArray(j.items) && j.items.length ? j.items : (j.id ? [{ id: j.id, title: j.title || '', channel: j.channel || '' }] : []);
   const seen = new Set(); let all = [], best = null, firstOf = [];
