@@ -1475,59 +1475,98 @@ async function aiSaludo() {
 /* ---------- ▶ Escuchar en YouTube ---------- */
 S.ytv = {};
 try { S.pref = JSON.parse(localStorage.getItem('magnificat:pref') || 'null'); } catch (e) { S.pref = null; }
-const YTSTOP = new Set('de la el los las lo y e en a mi tu su sus del al que con por para un una o oh se me te nos es'.split(' '));
+const YTSTOP = new Set('de la el los las lo y e en a mi tu su sus del al que con por para un una o oh se me te nos es misa'.split(' '));
 function ytTok(s) { return slugK(String(s || '').replace(/&#39;|&quot;|&amp;/g, ' ')).split(' ').filter(w => w.length > 1 && !YTSTOP.has(w)); }
-function ytParts(ch) {
-  if (/^aclamaci[oó]n\b/i.test(ch.t || '')) return { q: 'Aleluya aclamación antes del Evangelio ' + (ch.a || '') + ' Responde y Aclama', core: 'aleluya', extra: ch.a || '' };
-  const m = /^salmo\s+(\d+)\s*[:.,-]?\s*(.*)$/i.exec(ch.t || '');
-  if (m) { const ref = m[2].replace(/[.:;"“”]+$/g, '').trim(); return { q: 'Salmo ' + m[1] + (ref ? ' "' + ref + '"' : '') + (ch.a ? ' ' + ch.a : ''), core: ref || ('Salmo ' + m[1]), extra: '' }; }
-  return { q: '"' + ch.t + '"' + (ch.a ? ' ' + ch.a : ''), core: ch.t, extra: ch.a || '' };
+/* limpia títulos de archivos subidos: "Psalm-67-Salmo-66-bilingue_piano-vocal.pdf" → "Psalm 67 Salmo 66 bilingue" */
+function ytClean(t) {
+  return String(t || '').replace(/\.(pdf|png|jpe?g|heic|webp|docx?|musicxml|mxl|mid)$/i, '').replace(/[_\-–—]+/g, ' ')
+    .replace(/\b(piano|vocal|voz|voces|partitura|score|sheet|music|pdf|final|version|versi[oó]n|v\d+|satb|sab|coro|choir|guitarra|guitar|acordes|chords|letra|lyrics|accomp|acomp|acompa[nñ]amiento|melod[ií]a|melody)\b/gi, ' ')
+    .replace(/\s+/g, ' ').trim();
 }
-function ytMatch(ch, title) {
-  const p = ytParts(ch), tt = new Set(ytTok(title)), c = ytTok(p.core);
-  if (!c.length) return 0;
-  const cov = c.filter(w => tt.has(w)).length / c.length;
-  if (cov < (c.length <= 3 ? 1 : 0.6)) return 0;
-  let sc = cov; const ex = ytTok(p.extra);
-  if (ex.length) { const ec = ex.filter(w => tt.has(w)).length / ex.length; if (c.length <= 2 && ec === 0) return 0; sc += ec * 0.5; }
-  return sc;
+const YT_PARTS = [
+  [/kyrie|senor ten piedad|senor, ten piedad|acto penitencial/, ['kyrie', 'señor ten piedad']],
+  [/gloria/, ['gloria', 'gloria in excelsis']],
+  [/sanctus|santo/, ['sanctus', 'santo']],
+  [/post consecrationem|mortem tuam|misterio de la fe|anunciamos|aclamacion memorial/, ['mortem tuam', 'misterio de la fe', 'anunciamos tu muerte', 'post consecrationem']],
+  [/^amen|^amén/, ['amen', 'amén']],
+  [/pater noster|padre nuestro|padrenuestro/, ['pater noster', 'padre nuestro']],
+  [/agnus dei|cordero de dios/, ['agnus dei', 'cordero de dios']]
+];
+function ytSpec(ch) {
+  const t0 = ytClean(ch.t), a = (ch.a || '').trim(), n = ch.n ? String(ch.n) : (ch.f3 ? String(ch.f3) : '');
+  const book = ch.n ? 'Flor y Canto' : ch.f3 ? 'Flor y Canto' : '';
+  if (/^aclamaci[oó]n\b/i.test(t0)) return { kind: 'aclam', core: ['aleluya'], extra: a, qs: ['Aleluya aclamación antes del Evangelio ' + a + ' Responde y Aclama', 'Aleluya ' + a] };
+  let m = /\bsalmo\s*(\d+)\s*[:.,-]?\s*(.*)$/i.exec(t0) || /\bpsalm\s*(\d+)\s*[:.,-]?\s*(.*)$/i.exec(t0);
+  if (m) {
+    const num = m[1], ref = m[2].replace(/^(salmo|psalm)\s*\d+\s*/i, '').replace(/[.:;"“”]+$/g, '').replace(/\bbiling[uü]e\b/gi, '').trim();
+    const refOk = ytTok(ref).length >= 2;
+    return { kind: 'psalm', core: refOk ? [ref] : ['salmo ' + num], extra: a, num,
+      qs: [refOk ? 'Salmo ' + num + ' "' + ref + '" ' + a : 'Salmo ' + num + ' ' + a + ' OCP', refOk ? 'Salmo ' + num + ' ' + ref + ' ' + a : 'Salmo ' + num + ' ' + a + ' Responde y Aclama', 'Salmo ' + num + ' responsorial ' + (refOk ? ref : '')] };
+  }
+  const nt = norm(t0), isMisa = /^misa\b|^missa\b/i.test(a) || MISAS.some(x => norm(x[1]) === norm(a));
+  const part = YT_PARTS.find(p => p[0].test(nt));
+  if (part && isMisa) {
+    const greg = /gregorian/i.test(a);
+    return { kind: 'part', core: part[1], extra: a, alt: greg ? ['gregoriano', 'gregorian', 'gregoriana', 'chant', 'angelis', 'latin'] : [],
+      qs: ['"' + a + '" ' + t0, t0 + ' ' + a + ' OCP', greg ? part[1][0] + ' gregoriano latín' : '"' + a + '" ' + part[1][1]] };
+  }
+  const qs = ['"' + t0 + '" ' + a + ' OCP', '"' + t0 + '" ' + a];
+  if (n) qs.push('"' + t0 + '" ' + book + ' ' + n);
+  qs.push((t0 + ' ' + a).trim());
+  if (!a) qs.push(t0 + ' canto católico');
+  return { kind: 'song', core: [t0], extra: a, num: n, qs };
 }
-function ytKeyOf(ch) { return ('v3-' + slugK(ch.t + ' ' + (ch.a || '')).replace(/ /g, '-') || 'x').slice(0, 96); }
-function ytQuery(ch) { return ytParts(ch).q; }
+function ytScore(sp, it) {
+  const tt = new Set(ytTok((it.title || '') + ' ' + (it.channel || '')));
+  let cov = 0, clen = 9;
+  sp.core.forEach(c => { const ct = ytTok(c); if (!ct.length) return; const v = ct.filter(w => tt.has(w)).length / ct.length; if (v > cov || (v === cov && ct.length < clen)) { cov = v; clen = ct.length; } });
+  const ex = ytTok(sp.extra); let ec = ex.length ? ex.filter(w => tt.has(w)).length / ex.length : 0;
+  if (sp.alt && sp.alt.some(w => tt.has(slugK(w)))) ec = Math.max(ec, 1);
+  const ocp = /\bocp\b|oregon catholic|flor y canto|spirit (&|and) song|ocpmusic|responde y aclama/i.test((it.channel || '') + ' ' + (it.title || ''));
+  const numHit = sp.num && new RegExp('\\b' + sp.num + '\\b').test(it.title || '') ? 1 : 0;
+  let ok = cov >= (clen <= 3 ? 1 : 0.6);
+  if (sp.kind === 'part') ok = ok && ec >= 0.5;
+  else if (sp.kind !== 'psalm' && clen <= 2 && ex.length && ec === 0) ok = false;
+  return { ok, ocp, v: cov * 3 + ec * 2 + (ocp ? 1.5 : 0) + numHit, soft: sp.kind === 'part' ? (ec >= 0.5 ? cov * 3 + ec * 2 : 0) : (cov >= 0.5 ? cov * 3 + ec * 2 : 0) };
+}
+function ytCtx(r, ch) { return r && r.day && (ch.file || !/^salmo/i.test(ch.t || '')) && /^salmo responsorial/.test(norm(r.orig || r.label)) ? Object.assign({}, r.day, { a: r.day.a || ch.a || '' }) : ch; }
+function ytKeyOf(ch) { return ('v4-' + slugK(ytClean(ch.t) + ' ' + (ch.a || '') + ' ' + (ch.n || '')).replace(/ /g, '-') || 'x').slice(0, 110); }
+function ytQuery(ch) { return ytSpec(ch).qs[0].replace(/\s+OCP$/, ''); }
 function ytHref(ch) { const v = S.ytv[ytKeyOf(ch)]; return v && v.id ? 'https://www.youtube.com/watch?v=' + v.id : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ytQuery(ch)); }
 function ytIsAclam(r) { return !!r && (r.lec === 'aclamacion' || /^aclamacion antes/.test(norm(r.label))); }
 function ytRow(r) { return !r.head && r.kind !== 'note' && (r.kind === 'song' || !!r.slot); }
 function ytLinkFor(r, ch) {
   if (r.day && ytSaved(r)) return ytSaved(r);
   if (ch.lec) return ytIsAclam(r) ? ytSearch(r) : '';
-  return ytHref(ch);
+  return ytHref(ytCtx(r, ch));
 }
 function ytServerOk() { return !!(window.MAGNIFICAT_AI_URL && window.magnificatAuth && window.magnificatAuth.user()); }
 async function ytResolve(ch) {
   const k = ytKeyOf(ch);
   if (S.ytv[k]) return S.ytv[k];
   if (!ytServerOk()) return null;
-  const isOcp = it => /\bocp\b|oregon catholic|flor y canto|spirit (&|and) song|ocpmusic/i.test((it.channel || '') + ' ' + (it.title || ''));
-  const pick = list => { let best = null, bs = 0; list.forEach(it => { const sc = ytMatch(ch, it.title); if (!sc) return; const v = sc + (isOcp(it) ? 10 : 0); if (v > bs) { bs = v; best = it; } }); return best; };
+  const sp = ytSpec(ch);
   const items = j => Array.isArray(j.items) && j.items.length ? j.items : (j.id ? [{ id: j.id, title: j.title || '', channel: j.channel || '' }] : []);
-  // 1) primero una versión de OCP / Flor y Canto; 2) si no hay, cualquier versión con el mismo título y autor
-  const j1 = await aiServer({ accion: 'youtube', q: ytQuery(ch) + ' OCP' });
-  let all = items(j1), best = pick(all);
-  if (!best || !isOcp(best)) {
-    const j2 = await aiServer({ accion: 'youtube', q: ytQuery(ch) });
-    const i2 = items(j2);
-    all = all.concat(i2); best = pick(all);
-    // sin coincidencia exacta: el mejor resultado de YouTube con el título y el compositor
-    if (!best) best = i2[0] || null;
-    if (!best) { const j3 = await aiServer({ accion: 'youtube', q: ((ch.t || '') + ' ' + (ch.a || '')).replace(/["“”]/g, '').trim() }); best = items(j3)[0] || all[0] || null; }
+  const seen = new Set(); let all = [], best = null, firstOf = [];
+  for (let i = 0; i < sp.qs.length; i++) {
+    const q = sp.qs[i].replace(/\s+/g, ' ').trim(); if (!q) continue;
+    const got = items(await aiServer({ accion: 'youtube', q }));
+    firstOf.push(got[0]);
+    got.forEach(it => { if (it && it.id && !seen.has(it.id)) { seen.add(it.id); all.push(Object.assign({ sc: ytScore(sp, it) }, it)); } });
+    const okL = all.filter(x => x.sc.ok).sort((x, y) => y.sc.v - x.sc.v);
+    best = okL[0] || null;
+    // versión de OCP/Flor y Canto encontrada, o coincidencia clara después de la 2.ª búsqueda: listo
+    if (best && (best.sc.ocp || i >= 1)) break;
   }
+  if (!best) { const soft = all.filter(x => x.sc.soft > 0).sort((x, y) => y.sc.soft - x.sc.soft); best = soft[0] || null; }
+  if (!best && sp.kind !== 'part') best = firstOf.find(Boolean) || null;
   S.ytv[k] = best ? { id: best.id, t: best.title || '' } : { id: '', t: '' };
   return S.ytv[k];
 }
 async function ytPrefetch(note) {
   if (!S.cur || !ytServerOk()) return;
   const todo = [];
-  S.rows.forEach(r => { if (!ytRow(r)) return; if (r.day && ytSaved(r)) return; eff(r).forEach(ch => { if (ch.t && !ch.lec && !S.ytv[ytKeyOf(ch)] && !todo.some(x => ytKeyOf(x) === ytKeyOf(ch))) todo.push(ch); }); });
+  S.rows.forEach(r => { if (!ytRow(r)) return; if (r.day && ytSaved(r)) return; eff(r).forEach(c0 => { if (!c0.t || c0.lec) return; const ch = ytCtx(r, c0); if (!S.ytv[ytKeyOf(ch)] && !todo.some(x => ytKeyOf(x) === ytKeyOf(ch))) todo.push(ch); }); });
   if (!todo.length) return;
   if (note) toast('Buscando enlaces de YouTube…');
   let any = false;
@@ -1897,7 +1936,7 @@ function rowHTML(r) {
     }
   } else {
     if (r.cite) v += '<div class="cite">' + esc(r.cite) + '</div>';
-    v += chosen.map(ch => '<div class="chip"><span class="t">' + esc(ch.t) + '</span>' + (choiceNum(ch) ? '<span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : '') + (() => { const u = ytRow(r) ? ytLinkFor(r, ch) : ''; if (!u) return ''; const live = !(r.day && ytSaved(r)) && !ch.lec; return '<a class="lnk ytl" target="_blank" rel="noopener"' + (live ? ' data-yk="' + esc(ytKeyOf(ch)) + '" data-ych="' + esc(JSON.stringify({ t: ch.t, a: ch.a || '', n: ch.n || '' })) + '"' : '') + ' href="' + esc(u) + '">▶ Escuchar</a>'; })() + (ed ? '<button class="x" data-rmc=""' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</div>').join('');
+    v += chosen.map(ch => '<div class="chip"><span class="t">' + esc(ch.t) + '</span>' + (choiceNum(ch) ? '<span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : '') + (() => { const u = ytRow(r) ? ytLinkFor(r, ch) : ''; if (!u) return ''; const live = !(r.day && ytSaved(r)) && !ch.lec; return '<a class="lnk ytl" target="_blank" rel="noopener"' + (live ? (cx => ' data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify({ t: cx.t, a: cx.a || '', n: cx.n || '', f3: cx.f3 || '' })) + '"')(ytCtx(r, ch)) : '') + ' href="' + esc(u) + '">▶ Escuchar</a>'; })() + (ed ? '<button class="x" data-rmc=""' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</div>').join('');
     if (!chosen.length && r.kind === 'ord' && misaName().trim()) v += '<div class="ph">' + esc(misaName().trim()) + '</div>';
     if (!ed && !chosen.length && !(r.kind === 'ord' && S.sel.misa) && !r.cite) v += '<div class="ph">—</div>';
   }
