@@ -1510,6 +1510,8 @@ function ytSpec(ch) {
     return { kind: 'part', core: part[1], extra: a, alt: greg ? ['gregoriano', 'gregorian', 'gregoriana', 'chant', 'angelis', 'latin'] : [],
       qs: ['"' + a + '" ' + t0, t0 + ' ' + a + ' OCP', greg ? part[1][0] + ' gregoriano latín' : '"' + a + '" ' + part[1][1]] };
   }
+  const ya = (ch.ya || '').trim();
+  if (!a && ya) { const qs2 = ['"' + t0 + '" ' + ya + ' OCP', '"' + t0 + '" ' + ya, (t0 + ' ' + ya).trim(), '"' + t0 + '"', t0 + ' canto católico']; return { kind: 'song', core: [t0], extra: ya, num: n, qs: qs2 }; }
   const qs = ['"' + t0 + '" ' + a + ' OCP', '"' + t0 + '" ' + a];
   if (n) qs.push('"' + t0 + '" ' + book + ' ' + n);
   qs.push((t0 + ' ' + a).trim());
@@ -1530,7 +1532,7 @@ function ytScore(sp, it) {
   return { ok, ocp, v: cov * 3 + ec * 2 + (ocp ? 1.5 : 0) + numHit, soft: sp.kind === 'part' ? (ec >= 0.5 ? cov * 3 + ec * 2 : 0) : (cov >= 0.5 ? cov * 3 + ec * 2 : 0) };
 }
 function ytCtx(r, ch) { return r && r.day && (ch.file || !/^salmo/i.test(ch.t || '')) && /^salmo responsorial/.test(norm(r.orig || r.label)) ? Object.assign({}, r.day, { a: r.day.a || ch.a || '' }) : ch; }
-function ytKeyOf(ch) { return ('v4-' + slugK(ytClean(ch.t) + ' ' + (ch.a || '') + ' ' + (ch.n || '')).replace(/ /g, '-') || 'x').slice(0, 110); }
+function ytKeyOf(ch) { return ('v4-' + slugK(ytClean(ch.t) + ' ' + (ch.a || ch.ya || '') + ' ' + (ch.n || '')).replace(/ /g, '-') || 'x').slice(0, 110); }
 function ytQuery(ch) { return ytSpec(ch).qs[0].replace(/\s+OCP$/, ''); }
 function ytHref(ch) { const v = S.ytv[ytKeyOf(ch)]; return v && v.id ? 'https://www.youtube.com/watch?v=' + v.id : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ytQuery(ch)); }
 function ytIsAclam(r) { return !!r && (r.lec === 'aclamacion' || /^aclamacion antes/.test(norm(r.label))); }
@@ -1886,7 +1888,7 @@ function optHTML(r, ch, extra) {
   const ed = S.canEdit;
   const num = choiceNum(ch);
   return '<label class="op' + (on ? ' on' : '') + (ch.day ? ' day' : '') + (ed ? '' : ' dis') + '"><input type="checkbox" class="rnd' + (isSingle(r) ? ' one' : '') + '" data-k="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '"' + (on ? ' checked' : '') + (ed ? '' : ' disabled') + '>' +
-    '<span class="ot">' + (ch.day ? '<span class="tag">' + (/^Aclamaci/.test(ch.t) ? 'Aclamación del día' : 'Salmo del día') + ' · Responde y Aclama</span>' : '') + '<span class="t">' + esc(ch.t) + '</span>' + (ch.a ? ' <span class="a">' + esc(ch.a) + '</span>' : '') + (extra ? ' <span class="a">· ' + esc(extra) + '</span>' : '') + (ch.o ? '<span class="o">' + esc(ch.o) + '</span>' : '') + (!ch.lec && !ch.day && !ch.file && ch.t ? '<a class="lnk ytl" target="_blank" rel="noopener" data-yk="' + esc(ytKeyOf(ch)) + '" data-ych="' + esc(JSON.stringify({ t: ch.t, a: ch.a || '', n: ch.n || '' })) + '" href="' + esc(ytHref(ch)) + '">▶ Escuchar</a>' : '') + '</span>' +
+    '<span class="ot">' + (ch.day ? '<span class="tag">' + (/^Aclamaci/.test(ch.t) ? 'Aclamación del día' : 'Salmo del día') + ' · Responde y Aclama</span>' : '') + '<span class="t">' + esc(ch.t) + '</span>' + (ch.a ? ' <span class="a">' + esc(ch.a) + '</span>' : '') + (extra ? ' <span class="a">· ' + esc(extra) + '</span>' : '') + (ch.o ? '<span class="o">' + esc(ch.o) + '</span>' : '') + (!ch.lec && !ch.day && ch.t ? (cx => '<a class="lnk ytl" target="_blank" rel="noopener" data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify({ t: cx.t, a: cx.a || '', n: cx.n || '', f3: cx.f3 || '', ya: cx.ya || '' })) + '" href="' + esc(ytHref(cx)) + '">▶ Escuchar</a>')(ytCtx(r, ch)) : '') + '</span>' +
     (ch.lec ? '<span class="fc no"></span>' : '<span class="fc' + (ch.n || ch.f3 ? '' : ' no') + '">' + (num ? esc(num) : ch.c ? (ch.file ? 'archivo propio' : 'propio') : 'no está en FC4') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : ch.f3 ? '<button class="lnk sc" data-fc="' + esc(ch.f3) + '" data-ed="3">Ver partitura</button>' : ch.rya && !ch.day ? '<button class="lnk sc" data-ryav="' + esc(ch.rya) + '">Ver partitura</button>' : '') + '</span>') +
     (ch.c && ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</label>';
 }
@@ -1936,7 +1938,7 @@ function rowHTML(r) {
     }
   } else {
     if (r.cite) v += '<div class="cite">' + esc(r.cite) + '</div>';
-    v += chosen.map(ch => '<div class="chip"><span class="t">' + esc(ch.t) + '</span>' + (choiceNum(ch) ? '<span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : '') + (() => { const u = ytRow(r) ? ytLinkFor(r, ch) : ''; if (!u) return ''; const live = !(r.day && ytSaved(r)) && !ch.lec; return '<a class="lnk ytl" target="_blank" rel="noopener"' + (live ? (cx => ' data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify({ t: cx.t, a: cx.a || '', n: cx.n || '', f3: cx.f3 || '' })) + '"')(ytCtx(r, ch)) : '') + ' href="' + esc(u) + '">▶ Escuchar</a>'; })() + (ed ? '<button class="x" data-rmc=""' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</div>').join('');
+    v += chosen.map(ch => '<div class="chip"><span class="t">' + esc(ch.t) + '</span>' + (choiceNum(ch) ? '<span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : '') + (() => { const u = ytRow(r) ? ytLinkFor(r, ch) : ''; if (!u) return ''; const live = !(r.day && ytSaved(r)) && !ch.lec; return '<a class="lnk ytl" target="_blank" rel="noopener"' + (live ? (cx => ' data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify({ t: cx.t, a: cx.a || '', n: cx.n || '', f3: cx.f3 || '', ya: cx.ya || '' })) + '"')(ytCtx(r, ch)) : '') + ' href="' + esc(u) + '">▶ Escuchar</a>'; })() + (ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</div>').join('');
     if (!chosen.length && r.kind === 'ord' && misaName().trim()) v += '<div class="ph">' + esc(misaName().trim()) + '</div>';
     if (!ed && !chosen.length && !(r.kind === 'ord' && S.sel.misa) && !r.cite) v += '<div class="ph">—</div>';
   }
@@ -2138,11 +2140,13 @@ function wire() {
     const r = S.rows.find(x => x.key === key) || { key };
     toast('Subiendo archivo…');
     try {
-      const f = await putFile(file);
-      const base = txt || file.name.replace(/\.[^.]+$/, '');
+      const [f, info] = await Promise.all([putFile(file), scoreInfo(file)]);
+      const base = txt || (info && info.title) || ytClean(file.name) || file.name.replace(/\.[^.]+$/, '');
       const m = txt && base.match(/^(.*?)[\s,–-]*(?:FC4\s*)?#?(\d{1,4})$/i);
       const ch = m && m[1].trim() ? { t: m[1].trim(), a: '', n: m[2], o: '', rya: '', c: 1, file: f } : { t: base, a: '', n: '', o: '', rya: '', c: 1, file: f };
+      if (info && info.who) ch.ya = info.who;
       S.sel.rows[key] = (isSingle(r) ? [] : eff(r)).concat([ch]); changed(); toast('Archivo guardado');
+      ytPrefetch(false).then(() => { if (S.cur) keepScroll(render); }).catch(() => {});
     } catch (e) { toast('No se pudo subir: ' + ((e && e.message) || e)); }
   });
   const bcp = $('#bCopy'); if (bcp) bcp.onclick = () => copyDialog();
@@ -2785,6 +2789,27 @@ async function shrinkImage(file) {
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
     return await new Promise(ok => c.toBlob(b => ok(b || file), 'image/jpeg', .86));
   } catch (e) { return file; }
+}
+/* lee la primera página de una partitura en PDF: título (letra más grande arriba) y compositor/autor */
+async function scoreInfo(file) {
+  try {
+    if (!/pdf/i.test(file.type || '') && !/\.pdf$/i.test(file.name || '')) return null;
+    const lib = await pdfjs();
+    const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const pg = await doc.getPage(1), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
+    const it = tc.items.map(x => ({ s: String(x.str || '').trim(), x: x.transform[4], y: vp.height - x.transform[5], h: Math.abs(x.transform[3]) || x.height || 0 })).filter(x => x.s);
+    const top = it.filter(x => x.y < vp.height * 0.3);
+    if (!top.length) return null;
+    const line = (ref) => top.filter(x => Math.abs(x.y - ref.y) < Math.max(3, ref.h * 0.4)).sort((a, b) => a.x - b.x).map(x => x.s).join(' ').replace(/\s+/g, ' ').trim();
+    const big = top.slice().sort((a, b) => b.h - a.h)[0];
+    const title = big && big.h >= 12 ? line(big) : '';
+    const lab = /\b(m[uú]sica|music|letra|texto|text|words|arr(?:\.|eglo)?|compos(?:er|itor)|autor|melod[ií]a|tune)\b\s*[:.]?\s*/i;
+    let who = [];
+    top.forEach(x => { if (x === big) return; const l = line(x); if (lab.test(l) || /©|\(c\)/i.test(l)) who.push(l); });
+    if (!who.length) top.filter(x => x.x > vp.width * 0.55 && x.h < (big ? big.h * 0.8 : 99) && !/^\d+$/.test(x.s)).forEach(x => who.push(line(x)));
+    who = [...new Set(who)].map(l => l.replace(/©.*$/, '').replace(new RegExp(lab.source, 'gi'), ' ').replace(/\s+/g, ' ').replace(/\b(19|20)\d\d\b.*$/, '').replace(/[,;·\-–]+$/, '').trim()).filter(l => l && l.length <= 70 && l !== title);
+    return { title: title.length <= 90 ? title : '', who: who.slice(0, 2).join(', ').slice(0, 80) };
+  } catch (e) { return null; }
 }
 async function putFile(file) {
   let blob = file;
