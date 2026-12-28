@@ -49,9 +49,9 @@ export default {
       if (!texto && !img) return json({ error: 'Falta el texto o la imagen' }, 400);
       const ask = 'Esto es la primera página de una partitura, una hoja con letra y acordes o una tablatura de un canto litúrgico. ' +
         'Extrae los datos para buscar el canto en YouTube. Responde SOLO con JSON, sin texto extra: ' +
-        '{"titulo":"","compositor":"","letra":"","numero":"","libro":"","otros":""}. ' +
+        '{"titulo":"","compositor":"","letra":"","numero":"","libro":"","antifona":"","otros":""}. ' +
         'compositor = quien compuso la música (o el autor si solo hay uno); letra = autor del texto si es distinto; numero = número del canto en su himnario o libro si aparece; ' +
-        'libro = nombre del himnario, colección o editorial si aparece (por ejemplo Flor y Canto, Cantos del Pueblo de Dios, OCP, GIA, WLP); otros = otras palabras útiles (salmo y número, idioma, bilingüe). ' +
+        'libro = nombre del himnario, colección o editorial si aparece (por ejemplo Flor y Canto, Cantos del Pueblo de Dios, OCP, GIA, WLP); antifona = el estribillo o antífona en español si es un salmo o tiene estribillo; otros = otras palabras útiles (salmo y número, idioma, bilingüe). ' +
         'Deja vacío lo que no aparezca. No inventes.' + (texto ? '\n\nTexto de la página:\n' + texto : '');
       const content = img ? [{ type: 'image', source: { type: 'base64', media_type: d.tipo === 'image/png' ? 'image/png' : 'image/jpeg', data: img } }, { type: 'text', text: ask }] : ask;
       const t = await claude(env, 'Lees partituras y hojas de cantos con precisión. Respondes solo JSON válido.', content, 400);

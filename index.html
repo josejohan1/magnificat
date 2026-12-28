@@ -330,6 +330,10 @@ body:has(form.add input:focus) .savebar:not(.ok){position:static;box-shadow:none
 .npb{display:flex;width:100%;align-items:baseline;gap:10px;text-align:left;padding:10px 12px;margin:0 0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
 .npb b{flex:0 0 auto;font-weight:800}.npb span{flex:1;min-width:0}
 .ot .ytl{display:block;width:fit-content;margin-top:4px;font-size:13.5px;font-weight:600}
+.ot .ytedit{display:inline-block;margin:4px 0 0 0;font-size:13px;color:var(--mute)}
+.ot .ytl{display:inline-block!important;margin-right:16px}
+.ot .ytl+.ytedit{vertical-align:baseline}
+.chip .ytedit{order:10;font-size:13px;color:var(--mute)}
 .chip .ytl{order:9;flex-basis:100%;width:fit-content;font-size:13.5px;font-weight:600;margin-top:2px}
 .aibox{margin:10px 0 4px}.btn.ai{background:linear-gradient(135deg,var(--season),color-mix(in srgb,var(--season) 65%,#000));color:#fff;border-color:transparent}.btn.ai:disabled{opacity:.7}.msg.err{color:#b3261e}
 .rsinc{display:flex;gap:10px;align-items:flex-start;margin:12px 0 6px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--season) 8%,var(--bg));cursor:pointer}
@@ -1309,7 +1313,11 @@ function strip(c, se) {
 function selOf(id) { return (S.sels && S.sels[id]) || (S.mem['sel:' + id]) || null; }
 function hasSel(s) { return !!(s && (Object.values(s.rows || {}).some(a => Array.isArray(a) && a.some(ch => !ch.day)) || s.misaId || (s.misa || '').trim())); }
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-function normSel(x) { if (x && x.savedAt === undefined && hasSel(x)) x.savedAt = x.at || 1; return x; }
+function normSel(x) {
+  if (x && x.savedAt === undefined && hasSel(x)) x.savedAt = x.at || 1;
+  if (x && x.rows) Object.values(x.rows).forEach(arr => Array.isArray(arr) && arr.forEach(ch => { if (ch && (ch.c || ch.file)) { if (ch.a) ch.a = cleanTxt(ch.a); if (ch.ya) ch.ya = cleanTxt(ch.ya); } }));
+  return x;
+}
 function isSaved(s) { return !!(s && (s.savedAt > 0 || (s.savedAt === undefined && hasSel(s)))); }
 function savedTime(s) { return (s && (s.savedAt || s.at)) || 0; }
 function hasPending() { return !!(S.sel && S.sel.savedAt && (S.sel.at || 0) > S.sel.savedAt); }
@@ -1476,6 +1484,13 @@ async function aiSaludo() {
 /* ---------- ▶ Escuchar en YouTube ---------- */
 S.ytv = {};
 try { S.pref = JSON.parse(localStorage.getItem('magnificat:pref') || 'null'); } catch (e) { S.pref = null; }
+/* quita símbolos de fuentes musicales y caracteres raros (□, ) que salen al leer algunas partituras */
+function cleanTxt(t) {
+  let x = String(t || '').replace(/[\uE000-\uF8FF\uFFFD\u25A0-\u25FF\u2400-\u243F\u{1D100}-\u{1D1FF}]/gu, ' ').replace(/[\u0000-\u001F]/g, ' ').replace(/\s+/g, ' ').trim();
+  const letters = (x.match(/\p{L}/gu) || []).length;
+  if (!x || letters < 2 || letters / x.replace(/\s/g, '').length < 0.6) return '';
+  return x;
+}
 const YTSTOP = new Set('de la el los las lo y e en a mi tu su sus del al que con por para un una o oh se me te nos es misa'.split(' '));
 function ytTok(s) { return slugK(String(s || '').replace(/&#39;|&quot;|&amp;/g, ' ')).split(' ').filter(w => w.length > 1 && !YTSTOP.has(w)); }
 /* limpia títulos de archivos subidos: "Psalm-67-Salmo-66-bilingue_piano-vocal.pdf" → "Psalm 67 Salmo 66 bilingue" */
@@ -1501,12 +1516,14 @@ function ytSpec(ch) {
   if (sm || pm) {
     const num = (sm || pm)[1], who = a || (ch.ya || '').trim();
     const rm = /^\s*salmo\s*\d+\s*[:.,-]\s*(.+)$/i.exec(t0);
-    const ref = rm ? rm[1].replace(/[.:;"“”]+$/g, '').trim() : '';
+    const ref = rm ? rm[1].replace(/[.:;"“”]+$/g, '').trim() : (ch.yr || '').replace(/[.:;"“”]+$/g, '').trim();
     const refOk = ytTok(ref).length >= 2;
     const core = refOk ? [ref] : ['salmo ' + num].concat(pm && sm ? ['psalm ' + pm[1]] : pm ? ['psalm ' + num] : []);
     const qs = refOk ? ['Salmo ' + num + ' "' + ref + '" ' + who, 'Salmo ' + num + ' ' + ref + ' ' + who, 'Salmo ' + num + ' responsorial ' + ref]
       : [(t0 + ' ' + who).trim(), (sm ? 'Salmo ' + sm[1] : 'Psalm ' + pm[1]) + ' ' + who, pm && sm ? 'Psalm ' + pm[1] + ' ' + who : (sm ? 'Salmo ' + num + ' ' + who + ' OCP' : 'Psalm ' + num + ' responsorial ' + who), (sm ? 'Salmo ' + sm[1] + ' salmo responsorial canto' : 'Psalm ' + pm[1] + ' responsorial psalm')];
-    return { kind: 'psalm', core, extra: who, num, qs };
+    if (who && !refOk) qs.splice(1, 0, 'Salmo ' + (sm ? sm[1] : num) + ' "' + who.split(/[,/&]| y /)[0].trim() + '"');
+    if (who && refOk) qs.splice(1, 0, 'Salmo ' + num + ' ' + who);
+    return { kind: 'psalm', core, extra: who, num, own: !!(ch.c || ch.file), qs };
   }
   const nt = norm(t0), isMisa = /^misa\b|^missa\b/i.test(a) || MISAS.some(x => norm(x[1]) === norm(a));
   const part = YT_PARTS.find(p => p[0].test(nt));
@@ -1545,7 +1562,34 @@ function ytScore(sp, it) {
   return { ok, ocp, ec, cov, hasEx: ex.length > 0, v: cov * 3 + ec * 2 + (ocp && !sp.own ? 1.5 : 0) + numHit, soft: sp.kind === 'part' ? (ec >= 0.5 ? cov * 3 + ec * 2 : 0) : (cov >= 0.5 ? cov * 3 + ec * 2 : 0) };
 }
 function ytCtx(r, ch) { return ch; }
-function ytKeyOf(ch) { return ('v6-' + slugK(ytClean(ch.t) + ' ' + (ch.a || ch.ya || '') + ' ' + (ch.n || '')).replace(/ /g, '-') || 'x').slice(0, 110); }
+function ytIdOf(u) { const m = String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/); return m ? m[1] : ''; }
+function ytEdBtn(cx) { return S.canEdit ? '<button class="lnk ytedit" data-yed="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify(cx)) + '">' + (S.ytv[ytKeyOf(cx)] && S.ytv[ytKeyOf(cx)].manual ? '✎ Tu video' : '✎ Cambiar video') + '</button>' : ''; }
+function ytEditDialog(key, ch) {
+  const v = S.ytv[key] || {};
+  const m = document.createElement('div'); m.className = 'modal tplm';
+  m.innerHTML = '<div class="mbox" style="max-width:520px"><div class="mhead"><strong>Video de YouTube</strong><button class="btn" id="mx">Cerrar</button></div><div class="mbody addm">' +
+    '<p class="msg" style="margin:0"><b>' + esc(ch.t) + '</b>' + (ch.a ? ' · ' + esc(ch.a) : '') + '</p>' +
+    (v.id ? '<p class="msg" style="margin:0">Ahora: <a class="lnk" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + esc(v.id) + '">' + esc(v.t || 'ver video') + '</a>' + (v.manual ? ' (lo pusiste tú)' : '') + '</p>' : '<p class="msg" style="margin:0">Todavía no hay un video seguro para este canto.</p>') +
+    '<label class="f">Pega aquí el enlace de YouTube<input id="ytU" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…"></label>' +
+    '<div class="tplbar" style="position:static;padding:0"><button class="btn gold" id="ytSave">Guardar mi enlace</button>' + (ytServerOk() ? '<button class="btn" id="ytAgain">' + (v.id ? 'Buscar otro video' : 'Buscar de nuevo') + '</button>' : '') + (v.id ? '<button class="btn" id="ytDel">Quitar</button>' : '') + '</div>' +
+    '<p class="msg" style="margin:0">Tu enlace se usa en «▶ Escuchar», en el esquema y en el PDF, en todas las Misas donde pongas este canto.</p></div></div>';
+  document.body.appendChild(m);
+  m.onclick = ev => { if (ev.target === m || ev.target.id === 'mx') m.remove(); };
+  const store = () => { if (S.db) S.db.doc('ytv/index').set({ m: S.ytv }).catch(() => {}); keepScroll(render); };
+  m.querySelector('#ytSave').onclick = () => {
+    const id = ytIdOf(m.querySelector('#ytU').value.trim());
+    if (!id) { toast('Ese enlace no es de un video de YouTube'); return; }
+    S.ytv[key] = { id, t: 'Tu enlace', manual: 1 }; m.remove(); store(); toast('Video guardado para este canto');
+  };
+  const ag = m.querySelector('#ytAgain'); if (ag) ag.onclick = async () => {
+    const old = S.ytv[key]; const avoid = (old && old.id ? [old.id] : []).concat((old && old.no) || []);
+    delete S.ytv[key]; ag.disabled = true; ag.textContent = 'Buscando…';
+    try { const r = await ytResolve(ch, avoid); if (r) r.no = avoid; m.remove(); store(); toast(r && r.id ? 'Encontré otro video' : 'No encontré otro: pega tu enlace'); }
+    catch (e) { S.ytv[key] = old; ag.disabled = false; ag.textContent = 'Buscar otro video'; toast((e && e.message) || 'No se pudo buscar'); }
+  };
+  const dl = m.querySelector('#ytDel'); if (dl) dl.onclick = () => { S.ytv[key] = { id: '', t: '', manual: 1 }; m.remove(); store(); toast('Video quitado'); };
+}
+function ytKeyOf(ch) { return ('v7-' + slugK(ytClean(ch.t) + ' ' + (ch.a || ch.ya || '') + ' ' + (ch.n || '')).replace(/ /g, '-') || 'x').slice(0, 110); }
 function ytQuery(ch) { return ytSpec(ch).qs[0].replace(/\s+OCP$/, ''); }
 function ytHref(ch) { const v = S.ytv[ytKeyOf(ch)]; return v && v.id ? 'https://www.youtube.com/watch?v=' + v.id : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ytQuery(ch)); }
 function ytIsAclam(r) { return !!r && (r.lec === 'aclamacion' || /^aclamacion antes/.test(norm(r.label))); }
@@ -1556,12 +1600,14 @@ function ytLinkFor(r, ch) {
   return ytHref(ytCtx(r, ch));
 }
 function ytServerOk() { return !!(window.MAGNIFICAT_AI_URL && window.magnificatAuth && window.magnificatAuth.user()); }
-async function ytResolve(ch) {
+async function ytResolve(ch, avoid) {
   ch = Object.assign({}, ch);
+  avoid = new Set(avoid || []);
   const k = ytKeyOf(ch);
   if (S.ytv[k]) return S.ytv[k];
   if (!ytServerOk()) return null;
-  if (ch.file && !ch.a && !ch.ya) { try { const bl = await getFile(ch.file); const ty = bl.type || ch.file.type || ''; const inf = await readScore(new File([bl], /pdf/.test(ty) ? 'x.pdf' : 'x.jpg', { type: ty })); if (inf) { ch = Object.assign({}, ch, { ya: inf.who || '', yb: inf.lib || '', yn: inf.num || '', yo: inf.otros || '' }); if (inf.title && (ytTok(ytClean(ch.t)).length < 2 || /[_-]/.test(ch.t))) ch.t = inf.title; } } catch (e) {} }
+  ch.a = cleanTxt(ch.a); ch.ya = cleanTxt(ch.ya);
+  if (ch.file && !ch.a && !ch.ya) { try { const bl = await getFile(ch.file); const ty = bl.type || ch.file.type || ''; const inf = await readScore(new File([bl], /pdf/.test(ty) ? 'x.pdf' : 'x.jpg', { type: ty })); if (inf) { ch = Object.assign({}, ch, { ya: inf.who || '', yb: inf.lib || '', yn: inf.num || '', yo: inf.otros || '', yr: inf.ref || '' }); if (inf.title && (ytTok(ytClean(ch.t)).length < 2 || /[_-]/.test(ch.t))) ch.t = inf.title; } } catch (e) {} }
   const sp = ytSpec(ch);
   const items = j => Array.isArray(j.items) && j.items.length ? j.items : (j.id ? [{ id: j.id, title: j.title || '', channel: j.channel || '' }] : []);
   const seen = new Set(); let all = [], best = null, firstOf = [];
@@ -1569,7 +1615,7 @@ async function ytResolve(ch) {
     const q = sp.qs[i].replace(/\s+/g, ' ').trim(); if (!q) continue;
     const got = items(await aiServer({ accion: 'youtube', q }));
     firstOf.push(got[0]);
-    got.forEach(it => { if (it && it.id && !seen.has(it.id)) { seen.add(it.id); all.push(Object.assign({ sc: ytScore(sp, it) }, it)); } });
+    got.forEach(it => { if (it && it.id && !seen.has(it.id) && !avoid.has(it.id)) { seen.add(it.id); all.push(Object.assign({ sc: ytScore(sp, it) }, it)); } });
     const okL = all.filter(x => x.sc.ok).sort((x, y) => y.sc.v - x.sc.v);
     best = okL[0] || null;
     // versión de OCP/Flor y Canto encontrada, o coincidencia clara después de la 2.ª búsqueda: listo
@@ -1577,18 +1623,19 @@ async function ytResolve(ch) {
     if (i >= 3 && best) break;
   }
   const bookSong = !!(ch.n || ch.f3 || ch.rya || ch.day);
-  const sure = best && best.sc.ok && best.sc.cov >= 1 && (!best.sc.hasEx || best.sc.ec >= 0.5) && (!bookSong || best.sc.ocp);
+  const sure = best && best.sc.ok && best.sc.cov >= 1 && (!best.sc.hasEx || best.sc.ec >= 0.5) && (!bookSong || best.sc.ocp) && (!sp.own || (best.sc.hasEx && best.sc.ec >= 0.5));
   if (!sure && all.length) {
     // pedirle a la IA que compare título, compositor, misa, número, canal y descripción de cada video
     try {
       const cand = all.slice().sort((x, y) => y.sc.v - x.sc.v).slice(0, 15).map(x => ({ id: x.id, title: x.title, channel: x.channel, desc: x.desc || '' }));
       const j = await aiServer({ accion: 'elegir', canto: { titulo: ytClean(ch.t), compositor: sp.kind === 'part' ? '' : (ch.a || ch.ya || ''), misa: sp.kind === 'part' ? ch.a : '', numero: ch.n || ch.f3 || ch.yn || '', libro: ch.n || ch.f3 ? 'Flor y Canto' : ch.rya ? 'Responde y Aclama' : (ch.yb || ''), otros: ch.yo || '', ocp: bookSong }, videos: cand });
       const hit = j && j.id && all.find(x => x.id === j.id);
-      if (hit) best = hit; else if (j && j.id === '' && best && !best.sc.ok) best = null;
+      if (hit) best = hit; else if (j && j.id === '' && best && (!best.sc.ok || sp.own)) best = null;
     } catch (e) {}
   }
   if (!best) { const soft = all.filter(x => x.sc.soft > 0).sort((x, y) => y.sc.soft - x.sc.soft); best = soft[0] || null; }
-  if (!best && sp.kind !== 'part') best = firstOf.find(Boolean) || null;
+  // sin una coincidencia confiable no se pone un video cualquiera: queda la búsqueda y puedes pegar tu enlace
+  if (!best && sp.kind === 'song' && !sp.own) best = firstOf.find(x => x && !avoid.has(x.id)) || null;
   S.ytv[k] = best ? { id: best.id, t: best.title || '' } : { id: '', t: '' };
   return S.ytv[k];
 }
@@ -1915,7 +1962,7 @@ function optHTML(r, ch, extra) {
   const ed = S.canEdit;
   const num = choiceNum(ch);
   return '<label class="op' + (on ? ' on' : '') + (ch.day ? ' day' : '') + (ed ? '' : ' dis') + '"><input type="checkbox" class="rnd' + (isSingle(r) ? ' one' : '') + '" data-k="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '"' + (on ? ' checked' : '') + (ed ? '' : ' disabled') + '>' +
-    '<span class="ot">' + (ch.day ? '<span class="tag">' + (/^Aclamaci/.test(ch.t) ? 'Aclamación del día' : 'Salmo del día') + ' · Responde y Aclama</span>' : '') + '<span class="t">' + esc(ch.t) + '</span>' + (ch.a ? ' <span class="a">' + esc(ch.a) + '</span>' : '') + (extra ? ' <span class="a">· ' + esc(extra) + '</span>' : '') + (ch.o ? '<span class="o">' + esc(ch.o) + '</span>' : '') + (!ch.lec && !ch.day && ch.t ? (cx => '<a class="lnk ytl" target="_blank" rel="noopener" data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify({ t: cx.t, a: cx.a || '', n: cx.n || '', f3: cx.f3 || '', ya: cx.ya || '', yb: cx.yb || '', yn: cx.yn || '', yo: cx.yo || '', c: cx.c || 0, rya: cx.rya || '', file: cx.file || null })) + '" href="' + esc(ytHref(cx)) + '">▶ Escuchar</a>')(ytCtx(r, ch)) : '') + '</span>' +
+    '<span class="ot">' + (ch.day ? '<span class="tag">' + (/^Aclamaci/.test(ch.t) ? 'Aclamación del día' : 'Salmo del día') + ' · Responde y Aclama</span>' : '') + '<span class="t">' + esc(ch.t) + '</span>' + (ch.a ? ' <span class="a">' + esc(ch.a) + '</span>' : '') + (extra ? ' <span class="a">· ' + esc(extra) + '</span>' : '') + (ch.o ? '<span class="o">' + esc(ch.o) + '</span>' : '') + (!ch.lec && !ch.day && ch.t ? (cx => '<a class="lnk ytl" target="_blank" rel="noopener" data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify({ t: cx.t, a: cx.a || '', n: cx.n || '', f3: cx.f3 || '', ya: cx.ya || '', yb: cx.yb || '', yn: cx.yn || '', yo: cx.yo || '', c: cx.c || 0, rya: cx.rya || '', file: cx.file || null })) + '" href="' + esc(ytHref(cx)) + '">▶ Escuchar</a>' + ytEdBtn(cx))(ytCtx(r, ch)) : '') + '</span>' +
     (ch.lec ? '<span class="fc no"></span>' : '<span class="fc' + (ch.n || ch.f3 ? '' : ' no') + '">' + (num ? esc(num) : ch.c ? (ch.file ? 'archivo propio' : 'propio') : 'no está en FC4') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : ch.f3 ? '<button class="lnk sc" data-fc="' + esc(ch.f3) + '" data-ed="3">Ver partitura</button>' : ch.rya && !ch.day ? '<button class="lnk sc" data-ryav="' + esc(ch.rya) + '">Ver partitura</button>' : '') + '</span>') +
     (ch.c && ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</label>';
 }
@@ -1965,7 +2012,7 @@ function rowHTML(r) {
     }
   } else {
     if (r.cite) v += '<div class="cite">' + esc(r.cite) + '</div>';
-    v += chosen.map(ch => '<div class="chip"><span class="t">' + esc(ch.t) + '</span>' + (choiceNum(ch) ? '<span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : '') + (() => { const u = ytRow(r) ? ytLinkFor(r, ch) : ''; if (!u) return ''; const live = !(r.day && ytSaved(r)) && !ch.lec; return '<a class="lnk ytl" target="_blank" rel="noopener"' + (live ? (cx => ' data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify({ t: cx.t, a: cx.a || '', n: cx.n || '', f3: cx.f3 || '', ya: cx.ya || '', yb: cx.yb || '', yn: cx.yn || '', yo: cx.yo || '', c: cx.c || 0, rya: cx.rya || '', file: cx.file || null })) + '"')(ytCtx(r, ch)) : '') + ' href="' + esc(u) + '">▶ Escuchar</a>'; })() + (ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</div>').join('');
+    v += chosen.map(ch => '<div class="chip"><span class="t">' + esc(ch.t) + '</span>' + (choiceNum(ch) ? '<span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : '') + (() => { const u = ytRow(r) ? ytLinkFor(r, ch) : ''; if (!u) return ''; const live = !(r.day && ytSaved(r)) && !ch.lec; return '<a class="lnk ytl" target="_blank" rel="noopener"' + (live ? (cx => ' data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify({ t: cx.t, a: cx.a || '', n: cx.n || '', f3: cx.f3 || '', ya: cx.ya || '', yb: cx.yb || '', yn: cx.yn || '', yo: cx.yo || '', c: cx.c || 0, rya: cx.rya || '', file: cx.file || null })) + '"')(ytCtx(r, ch)) : '') + ' href="' + esc(u) + '">▶ Escuchar</a>' + (live ? ytEdBtn(ytCtx(r, ch)) : ''); })() + (ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</div>').join('');
     if (!chosen.length && r.kind === 'ord' && misaName().trim()) v += '<div class="ph">' + esc(misaName().trim()) + '</div>';
     if (!ed && !chosen.length && !(r.kind === 'ord' && S.sel.misa) && !r.cite) v += '<div class="ph">—</div>';
   }
@@ -2081,6 +2128,7 @@ function wire() {
   const bsv = $('#bSave'); if (bsv) bsv.onclick = saveToHist;
   const bat = $('#bAllScTop'); if (bat) bat.onclick = showAllScores;
   const btp = $('#bTpl'); if (btp) btp.onclick = tplEditor;
+  document.querySelectorAll('[data-yed]').forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); let ch; try { ch = JSON.parse(b.dataset.ych); } catch (x) { return; } ytEditDialog(b.dataset.yed, ch); });
   const bsh = $('#bShare'); if (bsh) bsh.onclick = () => exportPDF(true);
   const bam = $('#bAddM'); if (bam) bam.onclick = () => addMomentDialog();
   const ber = $('#bEdReset'); if (ber) ber.onclick = () => { const e = S.sel.ed || {}; (e.add || []).forEach(a => { delete S.sel.rows['a_' + a.id]; }); delete S.sel.ed; rebuildCur(); changed(); toast('Esquema de esta Misa restaurado'); };
@@ -2169,10 +2217,10 @@ function wire() {
     try {
       toast('Leyendo la partitura…');
       const [f, info] = await Promise.all([putFile(file), readScore(file)]);
-      const base = txt || (info && info.title) || ytClean(file.name) || file.name.replace(/\.[^.]+$/, '');
+      const base = txt || (info && cleanTxt(info.title)) || ytClean(file.name) || file.name.replace(/\.[^.]+$/, '');
       const m = txt && base.match(/^(.*?)[\s,–-]*(?:FC4\s*)?#?(\d{1,4})$/i);
       const ch = m && m[1].trim() ? { t: m[1].trim(), a: '', n: m[2], o: '', rya: '', c: 1, file: f } : { t: base, a: '', n: '', o: '', rya: '', c: 1, file: f };
-      if (info) { if (info.who) ch.ya = info.who; if (info.lib) ch.yb = info.lib; if (info.num && !ch.n) ch.yn = info.num; if (info.otros) ch.yo = info.otros; if (!ch.a && info.who) ch.a = info.who; }
+      if (info) { if (info.who) ch.ya = info.who; if (info.lib) ch.yb = info.lib; if (info.num && !ch.n) ch.yn = info.num; if (info.otros) ch.yo = info.otros; if (info.ref) ch.yr = info.ref; if (!ch.a && info.who && info.ai) ch.a = info.who; }
       S.sel.rows[key] = (isSingle(r) ? [] : eff(r)).concat([ch]); changed(); toast('Archivo guardado');
       ytPrefetch(false).then(() => { if (S.cur) keepScroll(render); }).catch(() => {});
     } catch (e) { toast('No se pudo subir: ' + ((e && e.message) || e)); }
@@ -2825,7 +2873,7 @@ async function scoreInfo(file) {
     const lib = await pdfjs();
     const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
     const pg = await doc.getPage(1), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
-    const it = tc.items.map(x => ({ s: String(x.str || '').trim(), x: x.transform[4], y: vp.height - x.transform[5], h: Math.abs(x.transform[3]) || x.height || 0 })).filter(x => x.s);
+    const it = tc.items.map(x => ({ s: cleanTxt(x.str), x: x.transform[4], y: vp.height - x.transform[5], h: Math.abs(x.transform[3]) || x.height || 0 })).filter(x => x.s);
     const top = it.filter(x => x.y < vp.height * 0.3);
     if (!top.length) return { title: '', who: '', text: '', doc, pg };
     const line = (ref) => top.filter(x => Math.abs(x.y - ref.y) < Math.max(3, ref.h * 0.4)).sort((a, b) => a.x - b.x).map(x => x.s).join(' ').replace(/\s+/g, ' ').trim();
@@ -2841,7 +2889,9 @@ async function scoreInfo(file) {
     const text = rows.map(l => l.t.join(' ')).join('\n').slice(0, 4000);
     // nombres en líneas de © o de créditos al pie de la página
     if (!who.length) rows.filter(l => l.y > vp.height * 0.8 && /©|\(c\)|text|music|m[uú]sica|letra/i.test(l.t.join(' '))).forEach(l => who.push(l.t.join(' ').replace(/©.*?\b(19|20)\d\d\b,?/i, '').replace(new RegExp(lab.source, 'gi'), ' ').replace(/\b(published|publicado|administered|all rights reserved|todos los derechos reservados|by|por|ocp|gia|wlp)\b.*$/i, '').replace(/\s+/g, ' ').trim()));
-    return { title: title.length <= 90 ? title : '', who: [...new Set(who)].filter(Boolean).slice(0, 2).join(', ').slice(0, 80), text, doc, pg };
+    const fixWho = w => String(w || '').replace(/©|\(c\)/gi, ' ').replace(/\b(19|20)\d\d\b/g, ' ').replace(/\b(text|music|words|and|y|&|m[uú]sica|letra|texto)\b/gi, ' ').replace(/[.,;:]+\s*$/, '').replace(/^[\s,.;:&-]+/, '').replace(/\s+/g, ' ').trim();
+    const okT = t => /\p{L}{3,}/u.test(t || '') && (t.match(/\p{L}{3,}/gu) || []).join('').length >= 5;
+    return { title: title.length <= 90 && okT(title) ? title : '', who: [...new Set(who.map(fixWho))].filter(okT).slice(0, 2).join(', ').slice(0, 80), text, doc, pg };
   } catch (e) { return null; }
 }
 async function imgB64(src, max) {
@@ -2865,9 +2915,10 @@ async function readScore(file) {
     } else if (/^image\//.test(file.type || '')) body = { accion: 'partitura', imagen: await imgB64(file, 1500), tipo: 'image/jpeg' };
     if (!body) return out;
     const j = await aiServer(body);
-    if (j.titulo) out.title = String(j.titulo).slice(0, 120);
-    const who = [j.compositor, j.letra && j.letra !== j.compositor ? j.letra : ''].filter(Boolean).join(', ');
-    if (who) out.who = who.slice(0, 100);
+    if (cleanTxt(j.titulo)) out.title = cleanTxt(j.titulo).slice(0, 120);
+    const who = [cleanTxt(j.compositor), j.letra && j.letra !== j.compositor ? cleanTxt(j.letra) : ''].filter(Boolean).join(', ');
+    if (who) { out.who = who.slice(0, 100); out.ai = 1; }
+    out.ref = cleanTxt(j.antifona || '').slice(0, 140);
     out.lib = String(j.libro || '').slice(0, 80); out.num = String(j.numero || '').replace(/[^\w.-]/g, '').slice(0, 10); out.otros = String(j.otros || '').slice(0, 120);
   } catch (e) {}
   return out;
