@@ -84,6 +84,17 @@ label.f input{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1p
 .rv{display:flex;flex-direction:column;gap:4px}
 .cite{color:var(--mute);font-size:14px}
 .chip{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:2px;flex-basis:100%}
+.op .acts{grid-column:2/-1;grid-row:2}
+.act{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0;border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--season-text,var(--season));text-decoration:none;cursor:pointer;white-space:nowrap}
+.act svg{width:17px;height:17px;flex:0 0 auto}
+.act.aplay{min-height:28px;padding:0 11px 0 7px;border-radius:8px!important;border-radius:10px;background:var(--season);color:var(--season-ink,#fff);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.act.aplay:active{filter:brightness(.92)}
+.act.aplay svg{width:15px;height:15px}
+.act.aedit{color:var(--mute)}
+.act.aedit svg{width:16px;height:16px}
+@media (max-width:370px){.acts{gap:6px 10px}.act.aedit span{font-size:12.5px}}
+.chip .acts{order:9}
 .chip .t{font-weight:600}
 .chip .a{color:var(--mute);font-size:14px}
 .num{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:0 6px;font-size:14px}
@@ -1575,13 +1586,13 @@ function ytScore(sp, it) {
 function ytCtx(r, ch) { return r && r.day && (ch.c || ch.file) && !ch.day && /^salmo/.test(norm(r.orig || r.label)) ? Object.assign({}, ch, { yd: String(r.day.t || '').replace(/^salmo\s*\d+\s*[:.]?\s*/i, '') }) : ch; }
 function ytIdOf(u) { const m = String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/); return m ? m[1] : ''; }
 function ytPack(cx) { return { t: cx.t, a: cx.a || '', n: cx.n || '', f3: cx.f3 || '', ya: cx.ya || '', yb: cx.yb || '', yn: cx.yn || '', yo: cx.yo || '', yr: cx.yr || '', yh: (cx.yh || '').slice(0, 300), yd: cx.yd || '', c: cx.c || 0, rya: cx.rya || '', day: cx.day || 0, file: cx.file || null }; }
-function ytEdBtn(cx, rk) { const k = ytKeyOf(cx), mine = (S.ytv[k] && S.ytv[k].manual && S.ytv[k].id) || (rk && S.sel.yt && S.sel.yt[rk]); return S.canEdit ? '<button class="lnk ytedit" data-yed="' + esc(k) + '"' + (rk ? ' data-rk="' + esc(rk) + '"' : '') + ' data-ych="' + esc(JSON.stringify(ytPack(cx))) + '">' + (mine ? '✎ Tu video' : '✎ Cambiar video') + '</button>' : ''; }
+function ytEdBtn(cx, rk) { const k = ytKeyOf(cx), mine = (S.ytv[k] && S.ytv[k].manual && S.ytv[k].id) || (rk && S.sel.yt && S.sel.yt[rk]); return S.canEdit ? '<button class="act aedit" data-yed="' + esc(k) + '"' + (rk ? ' data-rk="' + esc(rk) + '"' : '') + ' data-ych="' + esc(JSON.stringify(ytPack(cx))) + '">' + IC_LINK + '<span>' + (mine ? 'Tu enlace' : 'Cambiar enlace') + '</span></button>' : ''; }
 function ytEditDialog(key, ch, rk) {
   const saved = rk && S.sel.yt && S.sel.yt[rk];
   const v = saved ? { id: ytIdOf(saved), t: 'Tu enlace', manual: 1 } : (S.ytv[key] || {});
   const dropSaved = () => { if (saved) { const y = Object.assign({}, S.sel.yt); delete y[rk]; S.sel.yt = y; changed(); } };
   const m = document.createElement('div'); m.className = 'modal tplm';
-  m.innerHTML = '<div class="mbox" style="max-width:520px"><div class="mhead"><strong>Video de YouTube</strong><button class="btn" id="mx">Cerrar</button></div><div class="mbody addm">' +
+  m.innerHTML = '<div class="mbox" style="max-width:520px"><div class="mhead"><strong>Cambiar enlace</strong><button class="btn" id="mx">Cerrar</button></div><div class="mbody addm">' +
     '<p class="msg" style="margin:0"><b>' + esc(ch.t) + '</b>' + (ch.a ? ' · ' + esc(ch.a) : '') + '</p>' +
     (v.id ? '<p class="msg" style="margin:0">Ahora: <a class="lnk" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + esc(v.id) + '">' + esc(v.t || 'ver video') + '</a>' + (v.manual ? ' (lo pusiste tú)' : '') + '</p>' : '<p class="msg" style="margin:0">Todavía no hay un video seguro para este canto.</p>') +
     '<label class="f">Pega aquí el enlace de YouTube<input id="ytU" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…"></label>' +
@@ -1980,13 +1991,33 @@ async function saveToHist() {
   toast('Guardada en Mis Misas'); keepScroll(render);
   ytPrefetch(false);
 }
+const IC_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.3v7.4l6-3.7z" fill="currentColor"/></svg>';
+const IC_LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 13.4a3.6 3.6 0 0 0 5.1 0l3-3a3.6 3.6 0 0 0-5.1-5.1l-1.4 1.4M13.4 10.6a3.6 3.6 0 0 0-5.1 0l-3 3a3.6 3.6 0 0 0 5.1 5.1l1.4-1.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const IC_SCORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M11 17.2V10l5-1v6.6" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9.9" cy="17.3" r="1.5" fill="currentColor"/><circle cx="14.9" cy="15.8" r="1.5" fill="currentColor"/></svg>';
+function scoreBtn(ch) {
+  const b = (attr) => '<button class="act apart" ' + attr + '>' + IC_SCORE + '<span>Partitura</span></button>';
+  return ch.file ? b('data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '"') : ch.n ? b('data-fc="' + esc(ch.n) + '"') : ch.f3 ? b('data-fc="' + esc(ch.f3) + '" data-ed="3"') : ch.rya ? b('data-ryav="' + esc(ch.rya) + '"') : '';
+}
+/* fila de acciones: Escuchar · Cambiar enlace · Partitura */
+function actsHTML(r, ch) {
+  let h = '';
+  const u = !ch.lec && ch.t && ytRow(r) ? ytLinkFor(r, ch) : '';
+  if (u) {
+    const sv = r.day && ytSaved(r) && (ch.day || songKey(ch) === songKey(r.day)) ? ytSaved(r) : '';
+    const cx = ytCtx(r, ch);
+    h += '<a class="act aplay" target="_blank" rel="noopener"' + (sv ? '' : ' data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify(ytPack(cx))) + '"') + ' href="' + esc(sv || u) + '">' + IC_PLAY + '<span>Escuchar</span></a>';
+    h += ytEdBtn(cx, sv || ch.day ? r.key : '');
+  }
+  h += scoreBtn(ch);
+  return h ? '<span class="acts">' + h + '</span>' : '';
+}
 function optHTML(r, ch, extra) {
   const on = eff(r).some(x => songKey(x) === songKey(ch));
   const ed = S.canEdit;
   const num = choiceNum(ch);
   return '<label class="op' + (on ? ' on' : '') + (ch.day ? ' day' : '') + (ed ? '' : ' dis') + '"><input type="checkbox" class="rnd' + (isSingle(r) ? ' one' : '') + '" data-k="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '"' + (on ? ' checked' : '') + (ed ? '' : ' disabled') + '>' +
-    '<span class="ot">' + (ch.day ? '<span class="tag">' + (/^Aclamaci/.test(ch.t) ? 'Aclamación del día' : 'Salmo del día') + ' · Responde y Aclama</span>' : '') + '<span class="t">' + esc(ch.t) + '</span>' + (ch.a ? ' <span class="a">' + esc(ch.a) + '</span>' : '') + (extra ? ' <span class="a">· ' + esc(extra) + '</span>' : '') + (ch.o ? '<span class="o">' + esc(ch.o) + '</span>' : '') + (!ch.lec && ch.t ? (cx => { const sv = ch.day && ytSaved(r); return '<span class="ytrow"><a class="lnk ytl" target="_blank" rel="noopener"' + (sv ? '' : ' data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify(ytPack(cx))) + '"') + ' href="' + esc(sv || ytHref(cx)) + '">▶ Escuchar</a>' + ytEdBtn(cx, ch.day ? r.key : '') + '</span>'; })(ytCtx(r, ch)) : '') + '</span>' +
-    (ch.lec ? '<span class="fc no"></span>' : '<span class="fc' + (ch.n || ch.f3 ? '' : ' no') + '">' + (num ? esc(num) : ch.c ? (ch.file ? 'archivo propio' : 'propio') : 'no está en FC4') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : ch.f3 ? '<button class="lnk sc" data-fc="' + esc(ch.f3) + '" data-ed="3">Ver partitura</button>' : ch.rya ? '<button class="lnk sc" data-ryav="' + esc(ch.rya) + '">Ver partitura</button>' : '') + '</span>') +
+    '<span class="ot">' + (ch.day ? '<span class="tag">' + (/^Aclamaci/.test(ch.t) ? 'Aclamación del día' : 'Salmo del día') + ' · Responde y Aclama</span>' : '') + '<span class="t">' + esc(ch.t) + '</span>' + (ch.a ? ' <span class="a">' + esc(ch.a) + '</span>' : '') + (extra ? ' <span class="a">· ' + esc(extra) + '</span>' : '') + (ch.o ? '<span class="o">' + esc(ch.o) + '</span>' : '') + '</span>' +
+    (ch.lec ? '<span class="fc no"></span>' : '<span class="fc' + (ch.n || ch.f3 ? '' : ' no') + '">' + (num ? esc(num) : ch.c ? (ch.file ? 'archivo propio' : 'propio') : 'no está en FC4') + '</span>') + actsHTML(r, ch) +
     (ch.c && ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</label>';
 }
 function rowHTML(r) {
@@ -2033,7 +2064,7 @@ function rowHTML(r) {
     }
   } else {
     if (r.cite) v += '<div class="cite">' + esc(r.cite) + '</div>';
-    v += chosen.map(ch => '<div class="chip"><span class="t">' + esc(ch.t) + '</span>' + (choiceNum(ch) ? '<span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + (ch.file ? '<button class="lnk sc" data-ff="' + esc(JSON.stringify({ f: ch.file, t: ch.t })) + '">Ver partitura</button>' : ch.n ? '<button class="lnk sc" data-fc="' + esc(ch.n || ch.f3) + '"' + (ch.n ? '' : ' data-ed="3"') + '>Ver partitura</button>' : '') + (() => { const u = ytRow(r) ? ytLinkFor(r, ch) : ''; if (!u) return ''; const live = !(r.day && ytSaved(r) && (ch.day || songKey(ch) === songKey(r.day))) && !ch.lec; return '<a class="lnk ytl" target="_blank" rel="noopener"' + (live ? (cx => ' data-yk="' + esc(ytKeyOf(cx)) + '" data-ych="' + esc(JSON.stringify(ytPack(cx))) + '"')(ytCtx(r, ch)) : '') + ' href="' + esc(u) + '">▶ Escuchar</a>' + (live ? ytEdBtn(ytCtx(r, ch)) : ''); })() + (ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</div>').join('');
+    v += chosen.map(ch => '<div class="chip"><span class="t">' + esc(ch.t) + '</span>' + (choiceNum(ch) ? '<span class="num">' + esc(choiceNum(ch)) + '</span>' : '') + actsHTML(r, ch) + (ed ? '<button class="x" data-rmc="' + esc(r.key) + '" data-song="' + esc(JSON.stringify(ch)) + '" aria-label="Quitar">×</button>' : '') + '</div>').join('');
     if (!chosen.length && r.kind === 'ord' && misaName().trim()) v += '<div class="ph">' + esc(misaName().trim()) + '</div>';
     if (!ed && !chosen.length && !(r.kind === 'ord' && S.sel.misa) && !r.cite) v += '<div class="ph">—</div>';
   }
